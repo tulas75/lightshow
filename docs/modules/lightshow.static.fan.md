@@ -35,7 +35,7 @@ No DOM, no sockets: safe to import in isolation.
 | `lightAt(cues, showMs)` | Binary search over the sorted `[{t_ms, on}]` list (snake_case straight from the snapshot). `false` for an empty list or a time before the first cue; otherwise the `on` of the last cue with `t_ms <= showMs`. |
 | `showMsAt(nowMs, offsetMs, t0Ms)` | `nowMs + offsetMs - t0Ms` — negative before the start, past `duration_ms` after the end. |
 | `backoffMs(attempt)` | `min(10_000, 1000 * 2 ** attempt)` → 1 s, 2 s, 4 s, 8 s, then 10 s. |
-| `createSerialSwitch(apply)` | Serialises slow hardware switches. `set(on)` records the newest wanted state and returns immediately while an `apply(on)` is in flight — the intermediate states are dropped, never replayed. A rejection leaves the last confirmed state alone, is swallowed (playback must not stop) and is only retried when the show asks for something else, so a permanently failing device cannot spin. Returns `{set, pending}`, `pending` being true while an `apply` runs. No DOM, no camera, no timers: the caller supplies the side effect. |
+| `createSerialSwitch(apply)` | Serialises slow hardware switches. `set(on)` records the newest wanted state and returns synchronously; while an `apply(on)` is in flight it only replaces the pending state — the intermediate states are dropped, never replayed. A rejection leaves the last confirmed state alone, is swallowed (playback must not stop) and is only retried when the show asks for a different state (or the same one again later), so a permanently failing device cannot spin. Returns `{set, pending}`, `pending` being true while an `apply` runs; the first `set` always applies because nothing is confirmed yet. No DOM, no camera, no timers: the caller supplies the side effect. |
 
 Exported constants (numeric underscore style — the tests grep the literals): `PING_COUNT = 8`,
 `PING_SPACING_MS = 100`, `PING_INTERVAL_MS = 10_000`, `MAX_SAMPLES = 16`.
@@ -49,6 +49,17 @@ const on = lightAt(cues, showMsAt(Date.now(), offsetMs, t0Ms));
 
 The `null` return is the JS stand-in for the Python `ValueError`: the caller keeps its previous
 offset (initially `0`) instead of throwing inside the socket handler.
+
+`createSerialSwitch` is the one helper with a caller-supplied side effect, so it carries its own
+tiny example:
+
+```js
+const sw = createSerialSwitch((on) => slowHardwareSwitch(on)); // may reject
+sw.set(true);
+sw.set(false);  // while the first apply runs: only replaces the pending state
+sw.set(true);   // the hardware never sees the intermediate "false"
+sw.pending;     // true while an apply is in flight
+```
 
 ## Join and output mode
 
@@ -73,9 +84,10 @@ not what the hardware confirmed, and `applyLight(on)` in torch mode only does
 `createSerialSwitch`:
 
 - one `applyConstraints` in flight at a time, at most one pending state: a newer cue replaces the
-  pending one, so the skipped flashes are dropped rather than replayed late;
+  pending one, so the skipped flashes are dropped rather than replayed late — at 160 BPM the
+  hardware may well see only a fraction of the cues, which is fine;
 - a rejection is warned, leaves the confirmed state as it was and only gets another try when the
-  show asks for the opposite state;
+  show asks for a different state;
 - `TORCH_FAILURE_LIMIT = 3` consecutive failures, or a camera track whose `readyState === "ended"`
   (also caught by an `ended` listener wired once in `join()`), give up on the torch for good:
   `fallbackToScreen(reason)` sets `mode = "screen"`, relabels `#mode` to

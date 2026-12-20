@@ -2,7 +2,7 @@
 title: lightshow wiki
 tags: [wiki]
 module: wiki
-ticket_id: DEVO-9
+ticket_id: DEVO-10
 updated_at: '2026-12-20'
 ---
 # lightshow wiki
@@ -26,8 +26,9 @@ its screen) on and off to the music, all in sync.
   and the admin arm/start/stop/disarm routes.
 - [Clock sync maths](modules/lightshow.live.clock.md): `Sample`, `ClockEstimate` and
   `estimate_offset`, the pure offset/RTT estimation behind the pings.
-- [Fan player](modules/lightshow.static.fan.md): the PWA — Join, torch or screen output, the JS
-  twins of the clock helpers, the cue render loop, reconnect backoff and the service-worker cache.
+- [Fan player](modules/lightshow.static.fan.md): the PWA — Join, torch or screen output (torch
+  switches serialised, with a fallback to the screen), the JS twins of the clock helpers, the cue
+  render loop, reconnect backoff and the service-worker cache.
 - [Admin page](modules/lightshow.static.admin.md): the `/admin/` UI — login, the show list and JSON
   block editor with compiler preview, the live panel and the local music scheduled at T0.
 - [Tags](tags.md): browse pages by tag and module.
