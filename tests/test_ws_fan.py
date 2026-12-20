@@ -60,9 +60,17 @@ def fake_clock(monkeypatch: pytest.MonkeyPatch, *times: int) -> None:
 
 
 def test_ping_is_answered_with_a_pong(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The idle state frame sent on connect never reads the clock, so t1/t2 are the first stamps.
     fake_clock(monkeypatch, 11_002, 11_003)
 
     with client.websocket_connect("/ws/fan") as websocket:
+        assert websocket.receive_json() == {
+            "type": "state",
+            "state": "idle",
+            "show_name": None,
+            "timeline": None,
+            "t0": None,
+        }
         websocket.send_text(json.dumps({"type": "ping", "t0": 10_000}))
 
         assert websocket.receive_json() == {
@@ -76,9 +84,11 @@ def test_ping_is_answered_with_a_pong(client: TestClient, monkeypatch: pytest.Mo
 def test_a_fractional_t0_is_echoed_unchanged(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The idle state frame on connect reads no clock, so t1 and t2 are the first two stamps.
     fake_clock(monkeypatch, 500, 502)
 
     with client.websocket_connect("/ws/fan") as websocket:
+        websocket.receive_json()
         websocket.send_text(json.dumps({"type": "ping", "t0": 1_234.5}))
 
         reply = websocket.receive_json()
@@ -112,10 +122,11 @@ def test_bad_messages_get_an_error_and_the_socket_stays_open(
     text: str,
     detail: str,
 ) -> None:
-    # The bad message takes the first time, the ping's t1/t2 take the next two.
+    # The idle state frame on connect reads no clock: one stamp for the bad message, then t1/t2.
     fake_clock(monkeypatch, 700, 701, 702)
 
     with client.websocket_connect("/ws/fan") as websocket:
+        websocket.receive_json()
         websocket.send_text(text)
         assert websocket.receive_json() == {"type": "error", "detail": detail}
 
@@ -126,10 +137,12 @@ def test_bad_messages_get_an_error_and_the_socket_stays_open(
 def test_a_connected_fan_is_counted_until_it_leaves(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The state frame on connect reads no clock; t1/t2 of the ping reuse the last stamp.
     fake_clock(monkeypatch, 100, 101)
     assert client.get("/api/admin/live/fans").json() == {"connected": 0}
 
     with client.websocket_connect("/ws/fan") as websocket:
+        websocket.receive_json()
         websocket.send_text(json.dumps({"type": "ping", "t0": 0}))
         websocket.receive_json()
         assert client.get("/api/admin/live/fans").json() == {"connected": 1}
@@ -138,12 +151,15 @@ def test_a_connected_fan_is_counted_until_it_leaves(
 
 
 def test_two_fans_are_counted(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Each connect sends an idle state frame, which never reads the clock.
     fake_clock(monkeypatch, 100, 101)
 
     with client.websocket_connect("/ws/fan") as first:
+        first.receive_json()
         first.send_text(json.dumps({"type": "ping", "t0": 0}))
         first.receive_json()
         with client.websocket_connect("/ws/fan") as second:
+            second.receive_json()
             second.send_text(json.dumps({"type": "ping", "t0": 0}))
             second.receive_json()
             assert client.get("/api/admin/live/fans").json() == {"connected": 2}
