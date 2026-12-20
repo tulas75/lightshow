@@ -45,8 +45,8 @@ from lightshow.shows import ShowRecord, show_of, utc_now
 record = ShowRecord(name=show.name, data=show.model_dump(mode="json"))
 session.add(record)
 session.commit()
-session.refresh(record)          # fills in id
-show_again = show_of(record)     # a validated Show
+session.refresh(record)  # fills in id
+show_again = show_of(record)  # a validated Show
 ```
 
 ## Engine, session, lifespan (`db.py`)
