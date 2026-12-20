@@ -112,6 +112,10 @@ the laptop's clock is off. `#clock` in the Live panel shows the current offset (
 server clock is ahead) and round-trip time; `clock: not synced` means no ping/pong sample has
 landed yet, so don't press Start until it has a value.
 
+Under the buttons, `#countdown` shows `starts in X s` until T0, then the elapsed and total time
+(`12.5 s / 64 s`), and `finished` after the last cue. The page works these out from T0 and the
+timeline length on its own, because the server sends no message at T0 or at the end of the show.
+
 Keep the admin page open and connected for the whole show: it reconnects after a drop, and a
 reconnect mid-show catches the music up to where the phones are. If the browser refuses to start
 the audio without a fresh gesture, the page says so beside the Live panel — press play on the

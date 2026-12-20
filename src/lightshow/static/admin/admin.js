@@ -484,6 +484,36 @@ function renderClock() {
   setText("clock", `clock: ${sign}${Math.round(offsetMs)} ms (rtt ${Math.round(rttMs)} ms)`);
 }
 
+/** T0 of the show being played, or null; the ticker derives the state from it. */
+let showT0 = null;
+/** Length of the armed timeline in milliseconds, or null when nothing is armed. */
+let showDurationMs = null;
+/** How often the countdown and the derived state are refreshed, in milliseconds. */
+const TICK_MS = 200;
+
+/**
+ * Refresh the countdown / elapsed time and move the state on at T0 and at the end of the show.
+ * The server broadcasts nothing at those moments, so without this the page would stay on
+ * "starting" and keep Start disabled after the show ends.
+ */
+function tick() {
+  if (showT0 === null) return;
+  const now = Date.now() + offsetMs;
+  const duration = showDurationMs ?? 0;
+  if (now < showT0) {
+    liveState = "starting";
+    setText("countdown", `starts in ${formatSeconds(showT0 - now)} s`);
+  } else if (now < showT0 + duration) {
+    liveState = "running";
+    setText("countdown", `${formatSeconds(now - showT0)} s / ${formatSeconds(duration)} s`);
+  } else {
+    liveState = "armed";
+    showT0 = null;
+    setText("countdown", "finished");
+  }
+  renderLive();
+}
+
 /** Update the live panel and the Start button from the newest state. */
 function renderLive() {
   setText("armed-show", armedName ?? "none");
@@ -663,9 +693,15 @@ function handleState(message) {
   liveState = typeof message.state === "string" ? message.state : "idle";
   armedName =
     typeof message.show_name === "string" && message.show_name !== "" ? message.show_name : null;
+  const timeline = /** @type {{duration_ms?: unknown} | null} */ (message.timeline ?? null);
+  showDurationMs =
+    timeline !== null && typeof timeline.duration_ms === "number" ? timeline.duration_ms : null;
   renderLive();
   const t0 = message.t0;
   const live = (liveState === "starting" || liveState === "running") && typeof t0 === "number";
+  showT0 = live ? t0 : null;
+  if (!live) setText("countdown", "");
+  tick();
   if (!live) {
     scheduledT0 = null;
     stopMusic();
@@ -704,6 +740,8 @@ function handleState(message) {
 /** The admin pressed Stop: silence the music at once, without waiting for the snapshot. */
 function handleStopFrame() {
   scheduledT0 = null;
+  showT0 = null;
+  setText("countdown", "");
   stopMusic();
   setLiveMessage("stopped");
 }
@@ -938,6 +976,7 @@ function init() {
   setInterval(() => {
     refreshFans().catch(warn);
   }, FANS_POLL_MS);
+  setInterval(tick, TICK_MS);
   checkSession().catch(warn);
 }
 
