@@ -2,7 +2,7 @@
 title: How the show works
 tags: [architecture, live, shows]
 module: lightshow
-ticket_id: DEVO-7
+ticket_id: DEVO-8
 updated_at: '2026-12-20'
 ---
 # How the show works
@@ -15,9 +15,12 @@ a clock it shares with the server.
    bars 1–8 pulse on every beat, bars 9–16 strobe); the show is saved in SQLite. `lightshow.shows`
    compiles the blocks into a **timeline**: a list of cues with millisecond offsets from the show
    start.
-2. **Join.** A fan opens the page (a PWA), grants camera/torch permission and connects the
-   WebSocket; the timeline arrives in the first `state` snapshot (or from `GET /api/live/state`).
-   The page then waits.
+2. **Join.** A fan opens the page (a PWA), taps *Join* and grants camera permission. The player
+   picks the output once: the torch when the camera track advertises the `torch` capability,
+   otherwise a full-screen white/black fallback (`#light`, best-effort full screen plus a wake
+   lock). It then connects the WebSocket; the timeline arrives in the first `state` snapshot (or
+   from `GET /api/live/state`). The page then waits
+   ([the player](modules/lightshow.static.fan.md)).
 3. **Clock sync.** Over a WebSocket the phone exchanges a few pings with the server and keeps the
    offset between its clock and the server's; the server also counts the connected fans for the
    admin page ([protocol and hub](modules/lightshow.live.md),
@@ -27,8 +30,11 @@ a clock it shares with the server.
    ahead and broadcasts a `state` snapshot carrying the timeline and T0 to every connected phone
    ([live control](modules/lightshow.live.md)), and the admin page plays the music at T0. *Stop*
    broadcasts `{"type": "stop"}` followed by the new snapshot.
-5. **Play.** Each phone converts T0 to its own clock and switches the light at every cue. Nothing
-   travels over the network during the show.
+5. **Play.** Each phone converts T0 to its own clock and switches the light at every cue from an
+   animation-frame loop; nothing travels over the network during the show. The light is only
+   touched when the cue boolean changes, because a torch toggle is slow. When the socket drops the
+   player turns the light off and reconnects with a backoff (1 s, 2 s, 4 s, 8 s, then every 10 s),
+   keeping the output and camera track it chose at Join.
 
 ## Device limits
 
@@ -46,5 +52,5 @@ a clock it shares with the server.
 | `lightshow.db` | The SQLAlchemy engine, the session dependency and the lifespan. |
 | `lightshow.live` | Fan WebSockets, clock sync, start/stop broadcast. |
 | `lightshow.api` | Admin API (login, show CRUD, start, stop) and fan API (timeline). |
-| `lightshow/static/fan` | The fan PWA: plain HTML and JavaScript, no build step. |
+| `lightshow/static/fan` | The fan PWA: plain HTML and JavaScript (`player.js`), no build step — see [the player](modules/lightshow.static.fan.md). |
 | `lightshow/static/admin` | The admin page: planner, Start button, music player. |

@@ -2,7 +2,7 @@
 title: Clock sync maths
 tags: [live, clock, sync, ntp, maths]
 module: lightshow.live.clock
-ticket_id: DEVO-6
+ticket_id: DEVO-8
 updated_at: '2026-12-20'
 ---
 # Clock sync maths
@@ -83,5 +83,6 @@ estimate = estimate_offset(samples)  # ClockEstimate(offset_ms=50.0, rtt_ms=20.0
 ## Related
 
 - [Fan WebSocket, hub and clock sync](lightshow.live.md) — the ping/pong that produces `Sample`s.
+- [Fan player](lightshow.static.fan.md) — `estimateOffset`, the JS twin of `estimate_offset`.
 - [How the show works](../architecture.md) — why the phones need the server clock at all.
 - [Wiki index](../index.md)
