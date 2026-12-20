@@ -1,0 +1,40 @@
+---
+title: "How the show works"
+tags: [architecture, live, shows]
+module: lightshow
+---
+# How the show works
+
+The phones never listen to the music, and the server never sends "on" or "off" per beat: network
+delay would scatter the crowd. Instead every phone gets the whole show in advance and plays it on
+a clock it shares with the server.
+
+1. **Plan.** The single admin logs in and plans a show as blocks on a BPM grid (for example
+   bars 1–8 pulse on every beat, bars 9–16 strobe). `lightshow.shows` compiles the blocks into a
+   **timeline**: a list of cues with millisecond offsets from the show start.
+2. **Join.** A fan opens the page (a PWA), grants camera/torch permission and downloads the
+   timeline. The page then waits.
+3. **Clock sync.** Over a WebSocket the phone exchanges a few pings with the server and keeps the
+   offset between its clock and the server's (`lightshow.live`).
+4. **Start.** The admin presses *Start*. The server broadcasts one message, "the show starts at
+   server time T0" (a few seconds ahead), and the admin page plays the music at T0.
+5. **Play.** Each phone converts T0 to its own clock and switches the light at every cue. Nothing
+   travels over the network during the show.
+
+## Device limits
+
+- **Torch support.** Web pages can switch the torch on Android Chrome
+  (`MediaStreamTrack.applyConstraints({advanced: [{torch: true}]})`), but not on iPhone Safari.
+  There the player flashes the screen white in full screen instead.
+- **Torch speed.** A torch toggle takes 50–150 ms depending on the phone, so the compiler keeps
+  cues at least 150 ms apart; strobes above about 5 Hz are refused.
+
+## Layout
+
+| Package | Role |
+|---|---|
+| `lightshow.shows` | Show blocks and the timeline compiler (pure Python, no I/O). |
+| `lightshow.live` | Fan WebSockets, clock sync, start/stop broadcast. |
+| `lightshow.api` | Admin API (login, plan, start, stop) and fan API (timeline). |
+| `lightshow/static/fan` | The fan PWA: plain HTML and JavaScript, no build step. |
+| `lightshow/static/admin` | The admin page: planner, Start button, music player. |

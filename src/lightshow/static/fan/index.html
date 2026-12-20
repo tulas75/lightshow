@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>lightshow</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; color: #fff;
+                 font-family: system-ui, sans-serif; }
+    main { height: 100%; display: flex; flex-direction: column;
+           align-items: center; justify-content: center; text-align: center; gap: 1rem; }
+    button { font-size: 1.25rem; padding: 0.75rem 1.5rem; border-radius: 999px; border: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>lightshow</h1>
+    <p id="status">Waiting for the show to start…</p>
+    <!-- The player (torch permission, clock sync, timeline) comes in a later ticket. -->
+    <button id="join" type="button" disabled>Join the light show</button>
+  </main>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js");
+    }
+  </script>
+</body>
+</html>

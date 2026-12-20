@@ -1,0 +1,54 @@
+[project]
+name = "lightshow"
+version = "0.1.0"
+description = "Stadium phone-torch light show: plan a show, sync the fans' phones, start it from the admin page."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic-settings>=2.6",
+    "sqlmodel>=0.0.22",
+    "pwdlib[argon2]>=0.2",
+    "pyjwt>=2.9",
+    "python-multipart>=0.0.12",
+]
+
+[project.scripts]
+lightshow = "lightshow.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "httpx2",
+    # Same version as Devo's sandbox image, so host and sandbox lint alike.
+    "ruff==0.17.7",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lightshow"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"

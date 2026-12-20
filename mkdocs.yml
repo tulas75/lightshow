@@ -1,0 +1,13 @@
+# Material for MkDocs with tag filtering. Offline-safe plugins only (search, tags):
+# Devo builds this with `mkdocs build --strict` in an air-gapped sandbox.
+site_name: "lightshow"
+docs_dir: "docs"
+theme:
+  name: material
+  features:
+    - navigation.indexes
+    - navigation.sections
+    - search.highlight
+plugins:
+  - search
+  - tags
