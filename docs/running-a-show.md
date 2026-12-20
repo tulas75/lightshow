@@ -136,6 +136,7 @@ again, or *Disarm* it.
 | Fans connect but the phones stay dark | No show armed, or the start was refused (`start` answers 409 `no show armed`). |
 | Music starts late or early | `clock: not synced` — the ping/pong estimate never landed; wait for an offset before starting. |
 | Some fans are missing from the count | They opened the page but have not tapped *Join* yet, or the server runs more than one worker process. |
+| A phone shows `Mode: screen (torch failed)` | Its torch could not keep up or the camera was taken away: after three failed switches in a row the player uses the screen for the rest of the session. Test fast shows (for example a 160 BPM pulse) on the phones you expect before the match. |
 | The armed show vanished | The server restarted: live state is in memory. Re-arm the stored show. |
 
 ## Related

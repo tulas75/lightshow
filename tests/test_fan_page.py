@@ -42,6 +42,8 @@ def test_player_exports_the_pure_helpers(client: TestClient) -> None:
         "export function lightAt(cues, showMs)",
         "export function showMsAt(nowMs, offsetMs, t0Ms)",
         "export function backoffMs(attempt)",
+        "export function createSerialSwitch(apply)",
+        "get pending",
     ):
         assert helper in body
 
@@ -58,9 +60,23 @@ def test_player_constants_match_the_plan(client: TestClient) -> None:
     assert 'request("screen")' in body
 
 
+def test_player_serialises_the_torch_and_falls_back_to_the_screen(client: TestClient) -> None:
+    body = client.get("/player.js").text
+    assert "const TORCH_FAILURE_LIMIT = 3;" in body
+    assert "Mode: screen (torch failed)" in body
+    assert 'cameraTrack.readyState === "ended"' in body
+    assert 'cameraTrack?.addEventListener?.("ended"' in body
+
+
 def test_service_worker_caches_the_player_shell(client: TestClient) -> None:
     response = client.get("/sw.js")
     assert response.status_code == 200
     assert '"/player.js"' in response.text
     assert '"/"' in response.text
     assert '"/manifest.webmanifest"' in response.text
+
+
+def test_service_worker_cache_version_is_bumped(client: TestClient) -> None:
+    body = client.get("/sw.js").text
+    assert 'const CACHE = "lightshow-shell-v3";' in body
+    assert "v2" not in body

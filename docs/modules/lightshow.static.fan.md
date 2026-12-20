@@ -2,7 +2,7 @@
 title: Fan player (torch / screen, clock-synced playback)
 tags: [fan, player, static, javascript, torch, clock, sync, pwa]
 module: lightshow.static.fan
-ticket_id: DEVO-9
+ticket_id: DEVO-10
 updated_at: '2026-12-20'
 ---
 # Fan player (torch / screen, clock-synced playback)
@@ -17,7 +17,7 @@ mount, so the page links its own assets root-relative (`/player.js`, `/sw.js`,
 |---|---|
 | `index.html` | The shell: `#light` (screen fallback), status/mode lines, the Join button, the module script, the service-worker registration. |
 | `player.js` | Everything else: exported pure helpers, Join, output mode, clock sync, render loop, reconnect. |
-| `sw.js` | Versioned shell cache (`lightshow-shell-v2`), network-first with a cache fallback for `GET`. |
+| `sw.js` | Versioned shell cache (`lightshow-shell-v3`), network-first with a cache fallback for `GET`. |
 | `manifest.webmanifest` | `display: "fullscreen"`, `start_url: "/"`, black theme. |
 
 The server side it talks to — the `WS /ws/fan` frames, `LiveShow` states, the ping/pong format — is
@@ -35,6 +35,7 @@ No DOM, no sockets: safe to import in isolation.
 | `lightAt(cues, showMs)` | Binary search over the sorted `[{t_ms, on}]` list (snake_case straight from the snapshot). `false` for an empty list or a time before the first cue; otherwise the `on` of the last cue with `t_ms <= showMs`. |
 | `showMsAt(nowMs, offsetMs, t0Ms)` | `nowMs + offsetMs - t0Ms` — negative before the start, past `duration_ms` after the end. |
 | `backoffMs(attempt)` | `min(10_000, 1000 * 2 ** attempt)` → 1 s, 2 s, 4 s, 8 s, then 10 s. |
+| `createSerialSwitch(apply)` | Serialises slow hardware switches. `set(on)` records the newest wanted state and returns synchronously; while an `apply(on)` is in flight it only replaces the pending state — the intermediate states are dropped, never replayed. A rejection leaves the last confirmed state alone, is swallowed (playback must not stop) and is only retried when the show asks for a different state (or the same one again later), so a permanently failing device cannot spin. Returns `{set, pending}`, `pending` being true while an `apply` runs; the first `set` always applies because nothing is confirmed yet. No DOM, no camera, no timers: the caller supplies the side effect. |
 
 Exported constants (numeric underscore style — the tests grep the literals): `PING_COUNT = 8`,
 `PING_SPACING_MS = 100`, `PING_INTERVAL_MS = 10_000`, `MAX_SAMPLES = 16`.
@@ -49,6 +50,17 @@ const on = lightAt(cues, showMsAt(Date.now(), offsetMs, t0Ms));
 The `null` return is the JS stand-in for the Python `ValueError`: the caller keeps its previous
 offset (initially `0`) instead of throwing inside the socket handler.
 
+`createSerialSwitch` is the one helper with a caller-supplied side effect, so it carries its own
+tiny example:
+
+```js
+const sw = createSerialSwitch((on) => slowHardwareSwitch(on)); // may reject
+sw.set(true);
+sw.set(false);  // while the first apply runs: only replaces the pending state
+sw.set(true);   // the hardware never sees the intermediate "false"
+sw.pending;     // true while an apply is in flight
+```
+
 ## Join and output mode
 
 Everything starts from the `#join` click, because the browser only grants camera and full screen
@@ -57,10 +69,35 @@ inside a user gesture. `join()` disables the button and the click handler ignore
 
 1. `getUserMedia({video: {facingMode: "environment"}})`; no camera or a refusal resolves to a
    `null` track.
-2. **Torch mode** only when `track.getCapabilities?.().torch === true` — `applyConstraints({advanced:
-   [{torch: on}]})`. Otherwise **screen mode**: `#light` goes white for on and black for off, plus
-   best-effort `documentElement.requestFullscreen()` and `navigator.wakeLock.request("screen")`.
+2. **Torch mode** only when `track.getCapabilities?.().torch === true` —
+   `applyConstraints({advanced: [{torch: on}]})` through the serial switch (see below). Otherwise
+   **screen mode**: `#light` goes white for on and black for off, plus best-effort
+   `documentElement.requestFullscreen()` and `navigator.wakeLock.request("screen")`.
 3. `#mode` and `#status` show the active output, then the socket connects.
+
+### Torch serialisation and the screen fallback
+
+A torch switch costs 50–150 ms, so at 160 BPM (more than 5 cues/s) naive `applyConstraints` calls
+overlap, get rejected and the torch freezes. `lightOn` is therefore the state the **show** wants,
+not what the hardware confirmed, and `applyLight(on)` in torch mode only does
+`torchSwitch.set(on)` — the one place the torch is touched is `applyTorch(on)`, driven by
+`createSerialSwitch`:
+
+- one `applyConstraints` in flight at a time, at most one pending state: a newer cue replaces the
+  pending one, so the skipped flashes are dropped rather than replayed late — at 160 BPM the
+  hardware may well see only a fraction of the cues, which is fine;
+- a rejection is warned, leaves the confirmed state as it was and only gets another try when the
+  show asks for a different state;
+- `TORCH_FAILURE_LIMIT = 3` consecutive failures, or a camera track whose `readyState === "ended"`
+  (also caught by an `ended` listener wired once in `join()`), give up on the torch for good:
+  `fallbackToScreen(reason)` sets `mode = "screen"`, relabels `#mode` to
+  `Mode: screen (torch failed)`, requests full screen and repaints `#light` with the current
+  `lightOn` at once. The camera track and the session are kept, and the torch is never called
+  again because `applyLight` no longer routes there.
+
+Torch-off at the end of a show needs no special call site: `stopPlaying()` already runs
+`applyLight(false)`, which now goes through `torchSwitch.set(false)` and is applied as soon as the
+in-flight call settles. Screen mode stays instant and untouched.
 
 Pitfalls:
 
@@ -93,7 +130,8 @@ Pitfalls:
   stale socket's late events are ignored.
 
 **Never call `applyLight` per animation frame.** A torch `applyConstraints` costs 50–150 ms, so the
-loop switches the light only when the cue boolean actually changed (`on !== lightOn`).
+loop switches the light only when the cue boolean actually changed (`on !== lightOn`), and the
+serial switch drops anything that is skipped while the hardware is still busy.
 
 ## DOM contract (`index.html`)
 
@@ -114,9 +152,13 @@ markup needs no initial light state.
 There is no JS runtime in CI and **no browser test of torch/on-screen behaviour**, so the tests are
 string assertions over the served files (`TestClient`, `sqlite://`, no lifespan needed): the shell
 ids and the absent `disabled`, `GET /player.js` served as `javascript` starting with `/**`, the
-four helper signatures and four constant lines, and the strings
-`lightshow.live.clock.estimate_offset`, `/ws/fan`, `applyConstraints`, `request("screen")`, plus the
-`sw.js` `"<path>"` entries. Renaming an export, a constant or an asset path breaks them — change
+five helper signatures (including `createSerialSwitch(apply)` and its `get pending`) and four
+constant lines, and the strings `lightshow.live.clock.estimate_offset`, `/ws/fan`,
+`applyConstraints`, `request("screen")`. The torch fallback is pinned the same way:
+`const TORCH_FAILURE_LIMIT = 3;`, `Mode: screen (torch failed)`, `cameraTrack.readyState ===
+"ended"` and the `cameraTrack?.addEventListener?.("ended"` listener. `sw.js` is checked for the
+`"<path>"` entries **and** the current cache version (`lightshow-shell-v3`, with no `v2` left
+behind). Renaming an export, a constant, a fallback string or an asset path breaks them — change
 page and test together, and prove behaviour changes by review.
 
 ## Related

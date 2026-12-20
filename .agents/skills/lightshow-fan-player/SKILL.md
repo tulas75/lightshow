@@ -13,8 +13,9 @@ asset must keep that style. The server side it talks to is the `lightshow-fan-cl
 
 ## `player.js` — exported pure helpers
 
-These mirror `lightshow.live.clock` (the Python side is the reference, the JS is the twin) and are
-the only JS with logic worth reading twice:
+The clock helpers mirror `lightshow.live.clock` (the Python side is the reference, the JS is the
+twin); `createSerialSwitch` is JS-only. Together they are the only JS with logic worth reading
+twice:
 
 - `estimateOffset(samples)`: drops negative-RTT samples, picks the **lowest-RTT** survivor, returns
   `{offsetMs, rttMs, samples}` where `samples` counts the *usable* ones; `null` instead of the
@@ -24,6 +25,15 @@ the only JS with logic worth reading twice:
   straight from the snapshot's `model_dump`), `false` for an empty list or before the first cue.
 - `showMsAt(nowMs, offsetMs, t0Ms) = nowMs + offsetMs - t0Ms`; `backoffMs(attempt)` =
   `min(10 s, 1 s · 2^attempt)`.
+- `createSerialSwitch(apply)`: serialises slow hardware switches. Closure state `inFlight`,
+  `wanted` and `applied` (`null` before the first success). `set(on)` stores `wanted` and returns
+  immediately while a flush is running, so the newest cue replaces the pending one and skipped
+  flashes are never replayed. `flush()` sets `inFlight` in `try/finally` and loops
+  `while (wanted !== applied)`: snapshots `target`, awaits `apply(target)`, records
+  `applied = target` **only on success**; on rejection it swallows the error, leaves `applied`
+  alone and breaks when `wanted === target` so a permanently failing device cannot spin. Returns
+  `{set(on), get pending}` (`pending` true while an apply is in flight). No DOM/camera/timers —
+  keep it pure, it is the one piece here that could be unit-tested.
 - Constants `PING_COUNT = 8`, `PING_SPACING_MS = 100`, `PING_INTERVAL_MS = 10_000`,
   `MAX_SAMPLES = 16` — keep the numeric underscore style, tests grep the literals.
 
@@ -31,13 +41,29 @@ the only JS with logic worth reading twice:
 
 - Everything happens from the `#join` click (`join()`); the button is disabled there and the
   handler ignores a second click (`mode !== null`), so the camera prompt appears at most once.
-  Mode (`torch` / `screen`) and the track live for the whole session and survive reconnects.
+  `mode` (`torch` / `screen`) and the track live for the whole session and survive reconnects;
+  `mode` starts non-null at Join and can only ever change from `torch` to `screen` (permanent
+  fallback), never back.
 - `getUserMedia({video: {facingMode: "environment"}})`; no camera or a refusal → `null` track.
   Torch mode only when `track.getCapabilities?.().torch === true`, otherwise screen mode —
   iPhone has no torch capability, so the screen fallback is the common path, not an edge case.
-- Torch: `track.applyConstraints({advanced: [{torch: on}]})`, which returns a promise that can
-  reject and costs 50–150 ms — always call `applyLight` **only when the boolean changed**, never
-  per animation frame.
+- `applyLight(on)` records the state the **show** wants in `lightOn` (not what the hardware
+  confirmed) and never blocks: torch mode only does `torchSwitch.set(on)` (the switch is
+  `createSerialSwitch(applyTorch)`), screen mode paints `#light` instantly. The render loop still
+  calls it only when `on !== lightOn`, never per frame — and `lightOn` being the wanted state is
+  what lets the screen pick up correctly after a fallback.
+- `applyTorch(on)` is the **only** place the torch is touched. Early return unless
+  `mode === "torch"` and there is a track; `cameraTrack.readyState === "ended"` →
+  `fallbackToScreen`. Otherwise `await cameraTrack.applyConstraints({advanced: [{torch: on}]})`,
+  which costs 50–150 ms and may reject: a rejection bumps `torchFailures` and is rethrown (so the
+  serial switch does not record the state as applied), a success resets `torchFailures = 0`.
+  `TORCH_FAILURE_LIMIT = 3` consecutive failures → give up on the torch.
+- `fallbackToScreen(reason)` is permanent for the session and a no-op when `mode !== "torch"`:
+  `warn(reason)`, `mode = "screen"`, label `"Mode: screen (torch failed)"`, best-effort
+  fullscreen, then `applyLight(lightOn)` so the screen takes over the wanted state at once. The
+  camera track is kept (never stopped) — the torch is simply never called again. Triggers: the
+  failure limit, the `ended` check inside `applyTorch`, and the track's `ended` listener added in
+  `join`.
 - Screen fallback: `#light` is a fixed full-viewport div, white when on and black when off.
   Fullscreen (`documentElement.requestFullscreen`) and `navigator.wakeLock.request("screen")` are
   best-effort: swallow rejections, and keep the `?.`/`.catch` guards so desktop browsers and
@@ -56,7 +82,9 @@ the only JS with logic worth reading twice:
 - `state` frames: play only when `state` is `starting`/`running` **and** the timeline has a `cues`
   array, a numeric `duration_ms` and `t0` is a finite number; anything else (`armed`, `idle`, a
   half-filled snapshot) stops playback, turns the light off and shows the waiting status.
-- `stop` frames turn the light off immediately, before the snapshot that follows.
+- `stop` frames turn the light off immediately, before the snapshot that follows — "immediately"
+  means `applyLight(false)` runs synchronously and `lightOn` becomes false at once; in torch mode
+  the hardware catches up when the in-flight `applyConstraints` settles (newest state wins).
 - Render loop: rAF, one `applyLight` at most per change, and past `duration_ms` the light goes off,
   the loop stops and the status resets. With `state` transitions driving start/stop it runs at most
   once.
@@ -74,8 +102,10 @@ the only JS with logic worth reading twice:
 - `index.html` must keep `id="light"`, `id="mode"`, `id="status"`, `<button id="join"
   type="button">` (no `disabled` attribute in the markup: the test greps that word out of the whole
   page), the waiting-status text, and `<script type="module" src="/player.js"></script>`.
-- `sw.js`: versioned cache constant (`lightshow-shell-v2`) — **bump it when the shell changes** or
-  returning phones keep the old `player.js`; `SHELL` precaches `/`, `/player.js`,
+- `sw.js`: versioned cache constant (`lightshow-shell-v3`) — **bump it when the shell changes**
+  (the player changed here, so v2 → v3) or returning phones keep the old `player.js`, and bump the
+  matching test assertion in the same change; the test also asserts the previous version string
+  appears nowhere in `sw.js`, so no leftover `v2` comment. `SHELL` precaches `/`, `/player.js`,
   `/manifest.webmanifest` (add any new shell asset there too). The fetch handler is network-first
   with a cache fallback for `GET` only, so a weak stadium network still opens the page.
 - `manifest.webmanifest`: `display: "fullscreen"`, `start_url: "/"`, black theme/background.
@@ -84,10 +114,15 @@ the only JS with logic worth reading twice:
 
 - No JS runtime in CI: the tests are **string assertions** over the served files
   (`TestClient(create_app(Settings(database_url="sqlite://")))`, no lifespan need). They pin the
-  exact source text — `export function estimateOffset(samples)` and the other three helper
-  signatures, the four constant lines, the strings `lightshow.live.clock.estimate_offset`,
-  `/ws/fan`, `applyConstraints`, `request("screen")`, the `sw.js` `"<path>"` array entries — so
-  renaming an export, a constant or an asset path breaks them; change page and test together.
+  exact source text — the five helper signatures (`export function estimateOffset(samples)`,
+  `lightAt`, `showMsAt`, `backoffMs`, `export function createSerialSwitch(apply)`) plus the
+  literal `get pending`, the four constant lines, the strings
+  `lightshow.live.clock.estimate_offset`, `/ws/fan`, `applyConstraints`, `request("screen")`,
+  the torch-fallback markers `const TORCH_FAILURE_LIMIT = 3;`,
+  `Mode: screen (torch failed)`, `cameraTrack.readyState === "ended"` and
+  `cameraTrack?.addEventListener?.("ended"`, the `sw.js` `"<path>"` array entries and
+  `const CACHE = "lightshow-shell-v3";` (with `"v2" not in body`) — so renaming an export, a
+  constant or an asset path breaks them; change page and test together.
 - `player.js` must still start with `/**` (the file's JSDoc header), and `GET /player.js` must
   come back as `javascript`; the tests check both.
 - There is no browser test of torch/on-screen behaviour: the fallbacks must stay defensive in the
