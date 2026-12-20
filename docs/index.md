@@ -11,6 +11,8 @@ lightshow turns a stadium crowd's phones into a light show: every phone switches
 its screen) on and off to the music, all in sync.
 
 - [How the show works](architecture.md): the timeline, clock sync and the start signal.
+- [Running a show](running-a-show.md): the step-by-step admin guide — log in, plan a show, arm it,
+  play the local music at T0 and stop.
 - [Show model and cue compiler](modules/lightshow.shows.md): blocks on a BPM grid, the effects and
   the cues the compiler emits.
 - [Admin authentication](modules/lightshow.auth.md): the single admin from env, the session cookie,
