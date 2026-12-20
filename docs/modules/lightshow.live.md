@@ -2,7 +2,7 @@
 title: Fan WebSocket, hub, clock sync and live show control
 tags: [live, websocket, clock, sync, hub, admin, fastapi, control]
 module: lightshow.live
-ticket_id: DEVO-7
+ticket_id: DEVO-8
 updated_at: '2026-12-20'
 ---
 # Fan WebSocket, hub, clock sync and live show control
@@ -200,6 +200,7 @@ is fine for the single read in `/arm` (FastAPI runs the sync dependency in its t
 ## Related
 
 - [Clock sync maths](lightshow.live.clock.md) — `Sample`, `ClockEstimate`, `estimate_offset`.
+- [Fan player](lightshow.static.fan.md) — the client that sends the pings and plays the timeline.
 - [Admin authentication](lightshow.auth.md) — the cookie and `require_admin`.
 - [How the show works](../architecture.md) — where clock sync sits in the show flow.
 - [Wiki index](../index.md)

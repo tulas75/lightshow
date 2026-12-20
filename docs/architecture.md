@@ -3,7 +3,7 @@ title: How the show works
 tags: [architecture, live, shows]
 module: lightshow
 ticket_id: DEVO-8
-updated_at: '2026-12-21'
+updated_at: '2026-12-20'
 ---
 # How the show works
 
@@ -19,7 +19,8 @@ a clock it shares with the server.
    picks the output once: the torch when the camera track advertises the `torch` capability,
    otherwise a full-screen white/black fallback (`#light`, best-effort full screen plus a wake
    lock). It then connects the WebSocket; the timeline arrives in the first `state` snapshot (or
-   from `GET /api/live/state`). The page then waits.
+   from `GET /api/live/state`). The page then waits
+   ([the player](modules/lightshow.static.fan.md)).
 3. **Clock sync.** Over a WebSocket the phone exchanges a few pings with the server and keeps the
    offset between its clock and the server's; the server also counts the connected fans for the
    admin page ([protocol and hub](modules/lightshow.live.md),
@@ -51,5 +52,5 @@ a clock it shares with the server.
 | `lightshow.db` | The SQLAlchemy engine, the session dependency and the lifespan. |
 | `lightshow.live` | Fan WebSockets, clock sync, start/stop broadcast. |
 | `lightshow.api` | Admin API (login, show CRUD, start, stop) and fan API (timeline). |
-| `lightshow/static/fan` | The fan PWA: plain HTML and JavaScript (`player.js`), no build step. |
+| `lightshow/static/fan` | The fan PWA: plain HTML and JavaScript (`player.js`), no build step — see [the player](modules/lightshow.static.fan.md). |
 | `lightshow/static/admin` | The admin page: planner, Start button, music player. |
