@@ -2,7 +2,7 @@
 title: How the show works
 tags: [architecture, live, shows]
 module: lightshow
-ticket_id: DEVO-8
+ticket_id: DEVO-9
 updated_at: '2026-12-20'
 ---
 # How the show works
@@ -53,4 +53,4 @@ a clock it shares with the server.
 | `lightshow.live` | Fan WebSockets, clock sync, start/stop broadcast. |
 | `lightshow.api` | Admin API (login, show CRUD, start, stop) and fan API (timeline). |
 | `lightshow/static/fan` | The fan PWA: plain HTML and JavaScript (`player.js`), no build step — see [the player](modules/lightshow.static.fan.md). |
-| `lightshow/static/admin` | The admin page: planner, Start button, music player. |
+| `lightshow/static/admin` | The admin page: planner, Start button, music player — see [the admin page](modules/lightshow.static.admin.md). |

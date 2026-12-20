@@ -1,0 +1,136 @@
+/* The admin page: plain CSS, no build step, dark to match the fan page. */
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* The author display rules below would otherwise beat the UA `[hidden]` rule. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  padding: 1rem;
+  background: #101014;
+  color: #f2f2f2;
+}
+
+main {
+  max-width: 52rem;
+  margin: 0 auto;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+}
+
+section,
+#login,
+#session {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #2c2c36;
+  border-radius: 0.5rem;
+  background: #17171d;
+}
+
+#editor {
+  margin-top: 1rem;
+  background: #1d1d25;
+}
+
+form,
+#editor,
+#live-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+label {
+  font-size: 0.9rem;
+  color: #b9b9c6;
+}
+
+input,
+textarea,
+button {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid #3a3a48;
+  border-radius: 0.35rem;
+  background: #0c0c10;
+  color: inherit;
+}
+
+textarea {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  resize: vertical;
+}
+
+button {
+  cursor: pointer;
+  background: #2b2b3a;
+}
+
+button:hover:not(:disabled) {
+  background: #3a3a4e;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.buttons,
+#session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#show-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+#show-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid #2c2c36;
+  border-radius: 0.35rem;
+}
+
+.show-summary {
+  flex: 1 1 16rem;
+}
+
+#whoami {
+  flex: 1 1 auto;
+  color: #b9b9c6;
+}
+
+#login-status,
+#editor-message,
+#live-message,
+#clock {
+  margin: 0;
+  min-height: 1.2em;
+  color: #e8c26a;
+}

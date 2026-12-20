@@ -4,12 +4,70 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>lightshow admin</title>
+  <link rel="stylesheet" href="/admin/admin.css">
 </head>
 <body>
   <main>
     <h1>lightshow admin</h1>
-    <!-- Login, show planner and the Start button (which also plays the music) come in later tickets. -->
-    <p>Not built yet.</p>
+
+    <form id="login">
+      <h2>Log in</h2>
+      <label for="login-username">Username</label>
+      <input id="login-username" name="username" type="text" autocomplete="username" required>
+      <label for="login-password">Password</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      <button id="login-submit" type="submit">Log in</button>
+      <p id="login-status" role="status"></p>
+    </form>
+
+    <div id="app" hidden>
+      <header id="session">
+        <span id="whoami"></span>
+        <button id="logout" type="button">Log out</button>
+      </header>
+
+      <section id="shows-panel">
+        <h2>Shows</h2>
+        <button id="new-show" type="button">New show</button>
+        <ul id="show-list"></ul>
+
+        <section id="editor">
+          <h3>Show editor</h3>
+          <label for="show-name">Name</label>
+          <input id="show-name" type="text">
+          <label for="show-bpm">BPM</label>
+          <input id="show-bpm" type="number" min="40" max="220" step="1">
+          <label for="show-beats-per-bar">Beats per bar</label>
+          <input id="show-beats-per-bar" type="number" min="1" max="12" step="1">
+          <label for="show-blocks">Blocks (JSON)</label>
+          <textarea id="show-blocks" rows="12" spellcheck="false"></textarea>
+          <div class="buttons">
+            <button id="save" type="button">Save</button>
+            <button id="preview" type="button">Preview</button>
+          </div>
+          <p id="editor-message" role="status"></p>
+        </section>
+      </section>
+
+      <section id="live-panel">
+        <h2>Live</h2>
+        <p>Armed show: <span id="armed-show">none</span></p>
+        <p>State: <span id="live-state">idle</span></p>
+        <p>Connected fans: <span id="fans">0</span></p>
+        <label for="track">Music file (stays on this device)</label>
+        <input id="track" type="file" accept="audio/*">
+        <audio id="audio" controls></audio>
+        <div class="buttons">
+          <button id="start" type="button" disabled>Start</button>
+          <button id="stop" type="button">Stop</button>
+          <button id="disarm" type="button">Disarm</button>
+        </div>
+        <p id="countdown" role="timer"></p>
+        <p id="live-message" role="status"></p>
+        <p id="clock" role="status">clock: not synced</p>
+      </section>
+    </div>
   </main>
+  <script type="module" src="/admin/admin.js"></script>
 </body>
 </html>
