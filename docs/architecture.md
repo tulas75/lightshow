@@ -2,7 +2,7 @@
 title: How the show works
 tags: [architecture, live, shows]
 module: lightshow
-ticket_id: DEVO-9
+ticket_id: DEVO-10
 updated_at: '2026-12-20'
 ---
 # How the show works
@@ -17,9 +17,9 @@ a clock it shares with the server.
    start.
 2. **Join.** A fan opens the page (a PWA), taps *Join* and grants camera permission. The player
    picks the output once: the torch when the camera track advertises the `torch` capability,
-   otherwise a full-screen white/black fallback (`#light`, best-effort full screen plus a wake
-   lock). It then connects the WebSocket; the timeline arrives in the first `state` snapshot (or
-   from `GET /api/live/state`). The page then waits
+   otherwise — or as soon as the torch gives up — a full-screen white/black fallback (`#light`,
+   best-effort full screen plus a wake lock). It then connects the WebSocket; the timeline arrives
+   in the first `state` snapshot (or from `GET /api/live/state`). The page then waits
    ([the player](modules/lightshow.static.fan.md)).
 3. **Clock sync.** Over a WebSocket the phone exchanges a few pings with the server and keeps the
    offset between its clock and the server's; the server also counts the connected fans for the
@@ -32,7 +32,9 @@ a clock it shares with the server.
    broadcasts `{"type": "stop"}` followed by the new snapshot.
 5. **Play.** Each phone converts T0 to its own clock and switches the light at every cue from an
    animation-frame loop; nothing travels over the network during the show. The light is only
-   touched when the cue boolean changes, because a torch toggle is slow. When the socket drops the
+   touched when the cue boolean changes, and the torch is switched one `applyConstraints` at a
+   time with at most one pending state, because a torch toggle is slow: on a fast show the
+   intermediate flashes are dropped rather than queued. When the socket drops the
    player turns the light off and reconnects with a backoff (1 s, 2 s, 4 s, 8 s, then every 10 s),
    keeping the output and camera track it chose at Join.
 
@@ -42,7 +44,9 @@ a clock it shares with the server.
   (`MediaStreamTrack.applyConstraints({advanced: [{torch: true}]})`), but not on iPhone Safari.
   There the player flashes the screen white in full screen instead.
 - **Torch speed.** A torch toggle takes 50–150 ms depending on the phone, so the compiler keeps
-  cues at least 150 ms apart; strobes above about 5 Hz are refused.
+  cues at least 150 ms apart; strobes above about 5 Hz are refused. A phone that cannot keep up
+  still plays the show: the player never overlaps torch calls, and after three failed switches in
+  a row — or a camera track that ends — it switches to the screen for the rest of the session.
 
 ## Layout
 

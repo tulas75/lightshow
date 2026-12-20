@@ -2,6 +2,10 @@
  * The fan player: Join → torch (or a full-screen white/black fallback) → clock sync over
  * `/ws/fan` → play the compiled timeline on T0.
  *
+ * Torch switches are slow, so they go through `createSerialSwitch`: one `applyConstraints` in
+ * flight at a time, intermediate states dropped, and a permanent fallback to the screen when the
+ * torch gives up.
+ *
  * Plain ES module, no build step, no dependencies. The pure helpers at the top mirror the Python
  * maths in `lightshow.live.clock`, so the phone and the server agree on the clock offset.
  */
@@ -104,6 +108,55 @@ export function backoffMs(attempt) {
   return Math.min(10_000, 1000 * 2 ** attempt);
 }
 
+/**
+ * Serialise slow hardware switches: one `apply` in flight at a time, at most one pending state.
+ *
+ * `set(on)` records what the show wants and drops every intermediate state while a switch is
+ * still running — the newest state wins, the skipped flashes are never replayed. A failed `apply`
+ * leaves the confirmed state alone and is only retried when the show asks for something else, so
+ * a permanently failing device cannot spin. Rejections are swallowed: playback must never stop.
+ *
+ * @param {(on: boolean) => Promise<void>} apply applies one state, may reject
+ * @returns {{set: (on: boolean) => void, readonly pending: boolean}} the switch; `pending` is true
+ *     while an `apply` is in flight
+ */
+export function createSerialSwitch(apply) {
+  let inFlight = false;
+  let wanted = null;
+  let applied = null;
+
+  async function flush() {
+    inFlight = true;
+    try {
+      while (wanted !== applied) {
+        const target = wanted;
+        try {
+          await apply(target);
+        } catch {
+          // The state could not be applied: keep `applied` as it is and only try again when the
+          // show asks for something else, so a permanently failing track cannot spin.
+          if (wanted === target) break;
+          continue;
+        }
+        applied = target;
+      }
+    } finally {
+      inFlight = false;
+    }
+  }
+
+  return {
+    set(on) {
+      wanted = on;
+      if (inFlight) return;
+      flush().catch(warn);
+    },
+    get pending() {
+      return inFlight;
+    },
+  };
+}
+
 /** Log a non-fatal problem without interrupting playback. */
 function warn(error) {
   console.warn("lightshow:", error);
@@ -127,7 +180,7 @@ let timeline = null;
 let t0Ms = null;
 /** The pending animation frame, or null when the render loop is stopped. */
 let frame = null;
-/** Whether the light is currently on, so we only touch the hardware when it changes. */
+/** Whether the show wants the light on, so we only ask the hardware when it changes. */
 let lightOn = false;
 /** The ping timers of the current socket. */
 const pingTimers = new Set();
@@ -171,6 +224,13 @@ function waitingStatus() {
 
 // --- Light output -------------------------------------------------------------------------------
 
+/** Torch `applyConstraints` failures in a row before the player gives up on the torch. */
+const TORCH_FAILURE_LIMIT = 3;
+/** Consecutive torch failures since the last successful switch. */
+let torchFailures = 0;
+/** The torch switch: one `applyConstraints` at a time, intermediate states dropped. */
+const torchSwitch = createSerialSwitch(applyTorch);
+
 /**
  * Switch the light. Call this only when the boolean changes: a torch `applyConstraints` costs
  * 50–150 ms, so the render loop must never do it per frame.
@@ -178,22 +238,60 @@ function waitingStatus() {
  * @param {boolean} on whether the light should be on
  */
 function applyLight(on) {
+  // The state the *show* wants, not what the hardware has confirmed: in torch mode the serial
+  // switch applies it when the previous call settles, in screen mode it is painted at once.
   lightOn = on;
   if (mode === "torch") {
-    if (cameraTrack) {
-      try {
-        const result = cameraTrack.applyConstraints({ advanced: [{ torch: on }] });
-        if (result && typeof result.catch === "function") result.catch(warn);
-      } catch (error) {
-        warn(error);
-      }
-    }
+    torchSwitch.set(on);
     return;
   }
   if (mode === "screen") {
     const light = document.getElementById("light");
     if (light) light.style.background = on ? "#ffffff" : "#000000";
   }
+}
+
+/**
+ * Apply one torch state — the only place the torch is touched. The serial switch calls this one
+ * at a time; a rejection is rethrown so the switch does not record the state as applied.
+ *
+ * @param {boolean} on whether the torch should be on
+ * @returns {Promise<void>} resolves once the hardware confirmed the state
+ */
+async function applyTorch(on) {
+  if (mode !== "torch" || !cameraTrack) return;
+  if (cameraTrack.readyState === "ended") {
+    fallbackToScreen("camera track ended");
+    return;
+  }
+  try {
+    await cameraTrack.applyConstraints({ advanced: [{ torch: on }] });
+  } catch (error) {
+    torchFailures += 1;
+    warn(error);
+    if (torchFailures >= TORCH_FAILURE_LIMIT) {
+      fallbackToScreen(`torch applyConstraints failed ${TORCH_FAILURE_LIMIT} times in a row`);
+    }
+    throw error;
+  }
+  torchFailures = 0;
+}
+
+/**
+ * Give up on the torch for the rest of the session: switch to the screen, which takes over the
+ * current light state at once. The camera track and the session are kept — the torch is simply
+ * never called again, because `applyLight` no longer routes there.
+ *
+ * @param {string} reason why the torch was abandoned, for the console
+ */
+function fallbackToScreen(reason) {
+  if (mode !== "torch") return;
+  warn(reason);
+  mode = "screen";
+  setModeLabel("Mode: screen (torch failed)");
+  requestFullscreen();
+  // The mode is already "screen", so this paints #light with the state the show wants right now.
+  applyLight(lightOn);
 }
 
 /**
@@ -470,6 +568,11 @@ async function join() {
     setModeLabel("Mode: screen");
     requestFullscreen();
   }
+  // A camera that disappears mid-show (revoked permission, another app taking it) ends the
+  // torch too: fall back to the screen once instead of switching a dead track forever.
+  cameraTrack?.addEventListener?.("ended", () => {
+    if (mode === "torch") fallbackToScreen("camera track ended");
+  });
   await requestWakeLock();
   offsetMs = 0;
   samples = [];

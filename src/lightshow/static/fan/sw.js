@@ -1,5 +1,5 @@
 // Minimal service worker: caches the page shell so the PWA opens even on a weak stadium network.
-const CACHE = "lightshow-shell-v2";
+const CACHE = "lightshow-shell-v3";
 const SHELL = ["/", "/player.js", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
