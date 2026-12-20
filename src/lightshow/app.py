@@ -9,7 +9,7 @@ from lightshow import __version__
 from lightshow.api import admin_auth, admin_live, admin_shows, fan
 from lightshow.config import Settings
 from lightshow.db import lifespan, make_engine
-from lightshow.live import FanHub
+from lightshow.live import FanHub, LiveShow
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -20,6 +20,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = make_engine(settings.database_url)
     app.state.fan_hub = FanHub()
+    app.state.live = LiveShow()
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

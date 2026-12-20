@@ -21,9 +21,10 @@ pyright
 ## Layout
 
 - `src/lightshow/app.py`: `create_app(settings)`. It stores the settings on `app.state.settings`,
-  the SQLAlchemy engine on `app.state.engine` (`make_engine(settings.database_url)`) and the
-  connected-fan registry on `app.state.fan_hub` (`FanHub()`) — routes read all of them from there,
-  never from a module global — passes `lifespan=lifespan` to `FastAPI`, and registers API routers
+  the SQLAlchemy engine on `app.state.engine` (`make_engine(settings.database_url)`), the
+  connected-fan registry on `app.state.fan_hub` (`FanHub()`) and the live-show control on
+  `app.state.live` (`LiveShow()`) — routes read all of them from there, never from a module
+  global — passes `lifespan=lifespan` to `FastAPI`, and registers API routers
   before the static mounts: the `/` mount catches every path left over.
 - `src/lightshow/config.py`: `Settings`, env prefix `LIGHTSHOW_`, `extra="ignore"`. Known
   variables are documented in `.env.example` — update it with every new setting.
@@ -34,18 +35,21 @@ pyright
 - `src/lightshow/shows/`: show blocks and the timeline compiler (pure Python, no I/O), plus
   `store.py`, which declares the SQLite table a show is saved in. See the `show-compiler` and
   `lightshow-show-storage` skills.
-- `src/lightshow/live/`: fan WebSockets, clock sync, start/stop broadcast. See the
-  `lightshow-fan-clock` skill.
+- `src/lightshow/live/`: fan WebSockets, clock sync, the in-memory `LiveShow` (which show is
+  armed, its `t0`, the derived state) and the broadcast to the fans. See the
+  `lightshow-fan-clock` and `lightshow-live-control` skills.
 - `src/lightshow/api/`: admin and fan routes, one `APIRouter` per module (`admin_auth.py` owns
   `/api/admin/login`, `/logout`, `/me`; `admin_shows.py` owns `/api/admin/shows`;
-  `admin_live.py` owns `/api/admin/live`; `fan.py` owns `WS /ws/fan`).
+  `admin_live.py` owns `/api/admin/live` — the fan count plus arm/start/stop/disarm; `fan.py`
+  owns `WS /ws/fan` and the public `GET /api/live/state`).
 - `src/lightshow/static/fan/` and `static/admin/`: plain HTML and JavaScript.
 - `tests/`: pytest; `asyncio_mode = "auto"`. Use `TestClient(create_app(Settings(...)))`, and
   wrap database-touching tests in `with TestClient(...) as client:` — the tables are created by
   the lifespan, which only runs inside that context manager. Admin tests need
   `admin_password_hash=hash_password(...)` plus a `secret_key` of at least 32 characters,
   otherwise login is disabled and every `/api/admin` call answers 401. WebSocket tests use
-  `client.websocket_connect(...)` and pin the clock with
+  `client.websocket_connect(...)`, consume the live-state frame the socket sends on connect
+  before sending anything, and pin the clock with
   `monkeypatch.setattr(clock, "server_now_ms", ...)` on the module `lightshow.live.clock`.
 
 ## Rules

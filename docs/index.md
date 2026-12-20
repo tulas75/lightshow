@@ -2,7 +2,7 @@
 title: lightshow wiki
 tags: [wiki]
 module: wiki
-ticket_id: DEVO-6
+ticket_id: DEVO-7
 updated_at: '2026-12-20'
 ---
 # lightshow wiki
@@ -19,8 +19,9 @@ its screen) on and off to the music, all in sync.
   the session dependency and the lifespan that creates the tables.
 - [Admin show API](modules/lightshow.api.admin_shows.md): the show CRUD routes (list, create,
   replace, delete) and the timeline route, with their error codes.
-- [Fan WebSocket, hub and clock sync](modules/lightshow.live.md): the public `WS /ws/fan` ping/pong
-  protocol, the `FanHub` registry and broadcast, and the admin connected-fan count.
+- [Fan WebSocket, hub, clock sync and live show control](modules/lightshow.live.md): the public
+  `WS /ws/fan` ping/pong protocol, the `FanHub` registry and broadcast, the `LiveShow` state machine
+  and the admin arm/start/stop/disarm routes.
 - [Clock sync maths](modules/lightshow.live.clock.md): `Sample`, `ClockEstimate` and
   `estimate_offset`, the pure offset/RTT estimation behind the pings.
 - [Tags](tags.md): browse pages by tag and module.
