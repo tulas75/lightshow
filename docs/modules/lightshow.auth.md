@@ -76,9 +76,9 @@ from typing import Annotated
 from fastapi import Depends
 from lightshow.auth import require_admin
 
+
 @router.get("/api/admin/shows")
-async def list_shows(admin: Annotated[str, Depends(require_admin)]) -> list[dict]:
-    ...
+async def list_shows(admin: Annotated[str, Depends(require_admin)]) -> list[dict]: ...
 ```
 
 `require_admin` raises 401 `{"detail": "not authenticated"}` when the cookie is missing, the
