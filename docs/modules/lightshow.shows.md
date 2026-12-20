@@ -2,15 +2,16 @@
 title: Show model and cue compiler
 tags: [shows, timeline, compiler, model, pydantic]
 module: lightshow.shows
-ticket_id: DEVO-3
+ticket_id: DEVO-5
 updated_at: '2026-12-20'
 ---
 # Show model and cue compiler
 
 `lightshow.shows` turns a `Show` (blocks laid out on a BPM grid) into a `Timeline`: a list of
 on/off cues with millisecond offsets from the show start. Pure Python, no I/O, no side effects — the
-only failure mode is `ValueError` for a layout that cannot be played. For where this fits in the
-system, see [How the show works](../architecture.md).
+only failure mode is `ValueError` for a layout that cannot be played. The one exception is
+`store.py`, which declares the SQLModel table a show is saved in but still opens no connection.
+For where this fits in the system, see [How the show works](../architecture.md).
 
 ## Public surface
 
@@ -21,6 +22,7 @@ API import from `lightshow.shows`, so any new name must be added in both places.
 - `MIN_CUE_GAP_MS = 150`
 - Models: `Show`, `Block`, `Cue`, `Timeline`, `Effect`, `OnEffect`, `OffEffect`, `PulseEffect`,
   `StrobeEffect`
+- Storage: `ShowRecord`, `show_of(record) -> Show`, `utc_now() -> datetime`
 
 ```python
 from lightshow.shows import Block, OnEffect, PulseEffect, Show, compile_show
@@ -131,6 +133,14 @@ ValueError: cues 0 ms and 50 ms are only 50 ms apart, less than 150 ms: block ba
 
 The floor exists because a phone torch takes 50–150 ms to toggle. The message names the block of
 the later cue.
+
+## Storage (`store.py`)
+
+`ShowRecord` is the SQLite row a show is persisted in: `id`, unique `name`, a JSON `data` column
+holding `Show.model_dump(mode="json")`, naive-UTC `created_at`/`updated_at`. `show_of(record)`
+rebuilds the validated `Show`. Nothing here connects to a database — the engine, the session and
+the admin routes are documented in [Database and show storage](lightshow.db.md) and
+[Admin show API](lightshow.api.admin_shows.md).
 
 ## Pitfalls
 

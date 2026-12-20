@@ -1,7 +1,9 @@
 ---
-title: "How the show works"
+title: How the show works
 tags: [architecture, live, shows]
 module: lightshow
+ticket_id: DEVO-5
+updated_at: '2026-12-20'
 ---
 # How the show works
 
@@ -10,8 +12,9 @@ delay would scatter the crowd. Instead every phone gets the whole show in advanc
 a clock it shares with the server.
 
 1. **Plan.** The single admin logs in and plans a show as blocks on a BPM grid (for example
-   bars 1–8 pulse on every beat, bars 9–16 strobe). `lightshow.shows` compiles the blocks into a
-   **timeline**: a list of cues with millisecond offsets from the show start.
+   bars 1–8 pulse on every beat, bars 9–16 strobe); the show is saved in SQLite. `lightshow.shows`
+   compiles the blocks into a **timeline**: a list of cues with millisecond offsets from the show
+   start.
 2. **Join.** A fan opens the page (a PWA), grants camera/torch permission and downloads the
    timeline. The page then waits.
 3. **Clock sync.** Over a WebSocket the phone exchanges a few pings with the server and keeps the
@@ -33,8 +36,9 @@ a clock it shares with the server.
 
 | Package | Role |
 |---|---|
-| `lightshow.shows` | Show blocks and the timeline compiler (pure Python, no I/O). |
+| `lightshow.shows` | Show blocks, the timeline compiler and the `shows` table (pure Python, no I/O). |
+| `lightshow.db` | The SQLAlchemy engine, the session dependency and the lifespan. |
 | `lightshow.live` | Fan WebSockets, clock sync, start/stop broadcast. |
-| `lightshow.api` | Admin API (login, plan, start, stop) and fan API (timeline). |
+| `lightshow.api` | Admin API (login, show CRUD, start, stop) and fan API (timeline). |
 | `lightshow/static/fan` | The fan PWA: plain HTML and JavaScript, no build step. |
 | `lightshow/static/admin` | The admin page: planner, Start button, music player. |

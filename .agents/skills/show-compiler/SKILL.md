@@ -6,8 +6,16 @@ metadata:
 ---
 # Show model and cue compiler
 
-Pure Python, no I/O. Public surface is re-exported by `lightshow/shows/__init__.py`: anything new
-must be added to the imports there and to `__all__` (tests import from `lightshow.shows`).
+`model.py` and `compiler.py` are pure Python with no I/O; `store.py` in the same package declares
+the SQLite row a show is saved in (see the `lightshow-show-storage` skill) and opens no
+connection either. Everything is re-exported by `lightshow/shows/__init__.py`: anything new — in
+either group — must be added to the imports there and to `__all__` (callers and tests import from
+`lightshow.shows`). Importing `lightshow.shows` therefore also imports SQLModel and registers the
+`shows` table in `SQLModel.metadata` (which is why `db.py` imports `ShowRecord`).
+
+Persistence goes through the model: a show is stored as `Show.model_dump(mode="json")` and read
+back with `Show.model_validate`, so every field and effect must stay JSON round-trippable, and
+renaming or removing a field or an effect `type` breaks already-stored rows (`show_of` raises).
 
 ## Model (`model.py`, Pydantic v2)
 
