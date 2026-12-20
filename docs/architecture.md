@@ -2,7 +2,7 @@
 title: How the show works
 tags: [architecture, live, shows]
 module: lightshow
-ticket_id: DEVO-6
+ticket_id: DEVO-7
 updated_at: '2026-12-20'
 ---
 # How the show works
@@ -15,14 +15,18 @@ a clock it shares with the server.
    bars 1–8 pulse on every beat, bars 9–16 strobe); the show is saved in SQLite. `lightshow.shows`
    compiles the blocks into a **timeline**: a list of cues with millisecond offsets from the show
    start.
-2. **Join.** A fan opens the page (a PWA), grants camera/torch permission and downloads the
-   timeline. The page then waits.
+2. **Join.** A fan opens the page (a PWA), grants camera/torch permission and connects the
+   WebSocket; the timeline arrives in the first `state` snapshot (or from `GET /api/live/state`).
+   The page then waits.
 3. **Clock sync.** Over a WebSocket the phone exchanges a few pings with the server and keeps the
    offset between its clock and the server's; the server also counts the connected fans for the
    admin page ([protocol and hub](modules/lightshow.live.md),
    [the maths](modules/lightshow.live.clock.md)).
-4. **Start.** The admin presses *Start*. The server broadcasts one message, "the show starts at
-   server time T0" (a few seconds ahead), and the admin page plays the music at T0.
+4. **Start.** The admin arms the show (`POST /api/admin/live/arm` compiles it into a timeline and
+   stores it in the app's one `LiveShow`), then presses *Start*: the server picks T0 a few seconds
+   ahead and broadcasts a `state` snapshot carrying the timeline and T0 to every connected phone
+   ([live control](modules/lightshow.live.md)), and the admin page plays the music at T0. *Stop*
+   broadcasts `{"type": "stop"}` followed by the new snapshot.
 5. **Play.** Each phone converts T0 to its own clock and switches the light at every cue. Nothing
    travels over the network during the show.
 

@@ -32,11 +32,11 @@ count and its own show.
 
 | Route | Auth | Response |
 |---|---|---|
-| `WS /ws/fan` | none (public) | One state snapshot, then ping/pong JSON frames; see the protocol below. |
+| `WS /ws/fan` | none (public) | One state snapshot on connect, then ping/pong; also receives the `state`/`stop` broadcasts pushed by the admin routes. See the protocol below. |
 | `GET /api/live/state` | none (public) | The current snapshot, so a fan can catch up without the socket. |
 | `GET /api/admin/live/fans` | `_admin: AdminDep` (session cookie) | `{"connected": 2}` — 401 `"not authenticated"` without it. |
 | `POST /api/admin/live/arm` | admin | Body `{"show_id": 3}` → the armed snapshot. |
-| `POST /api/admin/live/start` | admin | Body `{"lead_ms": 3000}` → `{"t0": 1003000, "server_now": 1000000}`. |
+| `POST /api/admin/live/start` | admin | Body `{"lead_ms": 3000}` (or no body at all, same default) → `{"t0": 1003000, "server_now": 1000000}`. |
 | `POST /api/admin/live/stop` | admin | The snapshot with `t0` cleared; never 409. |
 | `POST /api/admin/live/disarm` | admin | The idle snapshot. |
 
@@ -54,7 +54,16 @@ page mid-show catches up without asking:
 {"type": "state", "state": "armed", "show_name": "demo", "timeline": {...}, "t0": null}
 ```
 
-After that, a phone sends one text frame per ping, with its own clock in milliseconds:
+Server → fan frames are always JSON objects with a `type`:
+
+| `type` | When | Payload |
+|---|---|---|
+| `state` | On connect, and on every admin arm/start/stop/disarm | `state`, `show_name`, `timeline`, `t0` (see `LiveShow.snapshot()` below). |
+| `stop` | `POST /api/admin/live/stop`, sent **before** the post-stop snapshot | Only `{"type": "stop"}` — a phone aborts playback immediately; the snapshot that follows says what is still armed. |
+| `pong` | Answer to a `ping` | `t0` echoed, `t1`, `t2`. |
+| `error` | Bad input | `detail`. |
+
+After the connect frame, a phone sends one text frame per ping, with its own clock in milliseconds:
 
 ```json
 {"type": "ping", "t0": 10000}
@@ -151,13 +160,14 @@ a stored show, schedule its start and stop it; each one broadcasts the new snaps
 | Route | Refusals | Notes |
 |---|---|---|
 | `POST /arm` | 409 `"show is starting or running"` (checked first), 404 `"show not found"`, 422 on a compile `ValueError` | Compiles the show like `admin_shows._compile`, then `live.arm(...)`. |
-| `POST /start` | 409 `"no show armed"` unless `state_at(now)` is `armed` | `lead_ms` is 1000–10000 (default 3000), out of range is a FastAPI 422. The clock is read **once**: `t0 = now + lead_ms` → `{"t0": t0, "server_now": now}`. |
+| `POST /start` | 409 `"no show armed"` unless `state_at(now)` is `armed` | `lead_ms` is 1000–10000 (default 3000), out of range is a FastAPI 422; the body itself is optional (no body = the default). The clock is read **once** and that same `now` feeds the guard and `t0 = now + lead_ms` → `{"t0": t0, "server_now": now}`. |
 | `POST /stop` | never | Broadcasts `{"type": "stop"}` and then the snapshot. |
 | `POST /disarm` | 409 `"show is starting or running"` | Broadcasts the idle snapshot. |
 
 Only `armed` may start, so a finished show (`state_at` → `armed`, `t0` still set) can simply be
-started again. The admin handlers run in the event loop, so `SessionDep` is fine for the single
-read in `/arm` (FastAPI runs the sync dependency in its threadpool).
+started again. A rejected `lead_ms` is a validation 422 raised before the handler runs, so the
+armed show keeps its old `t0` (or `None`). The admin handlers run in the event loop, so `SessionDep`
+is fine for the single read in `/arm` (FastAPI runs the sync dependency in its threadpool).
 
 ## Changing this module
 
