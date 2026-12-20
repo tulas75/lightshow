@@ -56,7 +56,7 @@ from lightshow.live import Sample
 # Server clock 1000 ms ahead of the phone, 10 ms of delay each way, no processing time.
 sample = Sample(t0=10_000, t1=11_010, t2=11_010, t3=10_020)
 sample.offset_ms  # 1000.0
-sample.rtt_ms     # 20.0
+sample.rtt_ms  # 20.0
 ```
 
 A symmetric delay is what makes the two-way average exact; an asymmetric path biases `offset_ms` by
@@ -77,7 +77,7 @@ Takes any `Iterable[Sample]` (generators included — it is consumed once) and r
 ```python
 from lightshow.live import estimate_offset
 
-estimate = estimate_offset(samples)   # ClockEstimate(offset_ms=50.0, rtt_ms=20.0, samples=3)
+estimate = estimate_offset(samples)  # ClockEstimate(offset_ms=50.0, rtt_ms=20.0, samples=3)
 ```
 
 ## Related

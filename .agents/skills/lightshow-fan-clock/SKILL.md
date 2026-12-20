@@ -52,7 +52,7 @@ WebSocket, `api/admin_live.py` is the admin fan count. The app creates the hub a
 
 ## Admin count (`api/admin_live.py`)
 
-- `GET /api/admin/live/fans` → `{"count": hub.count}`, `APIRouter(prefix="/api/admin/live",
+- `GET /api/admin/live/fans` → `{"connected": hub.count}`, `APIRouter(prefix="/api/admin/live",
   tags=["admin"])`, guarded per route with `_admin: AdminDep` (`Annotated[str,
   Depends(require_admin)]`). Same cookie rules as the other admin routes — see
   `lightshow-admin-auth`.

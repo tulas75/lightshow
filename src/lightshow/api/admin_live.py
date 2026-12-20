@@ -19,4 +19,4 @@ AdminDep = Annotated[str, Depends(require_admin)]
 def connected_fans(request: Request, _admin: AdminDep) -> dict[str, int]:
     """How many fans are connected right now."""
     hub: FanHub = request.app.state.fan_hub
-    return {"count": hub.count}
+    return {"connected": hub.count}

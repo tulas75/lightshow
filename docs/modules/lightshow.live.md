@@ -30,7 +30,7 @@ own set and its own count.
 | Route | Auth | Response |
 |---|---|---|
 | `WS /ws/fan` | none (public) | Ping/pong JSON frames; see the protocol below. |
-| `GET /api/admin/live/fans` | `_admin: AdminDep` (session cookie) | `{"count": 2}` — 401 `"not authenticated"` without it. |
+| `GET /api/admin/live/fans` | `_admin: AdminDep` (session cookie) | `{"connected": 2}` — 401 `"not authenticated"` without it. |
 
 `api/fan.py` is `APIRouter(tags=["fan"])`; `api/admin_live.py` is
 `APIRouter(prefix="/api/admin/live", tags=["admin"])` and uses the same

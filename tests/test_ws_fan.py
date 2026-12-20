@@ -127,14 +127,14 @@ def test_a_connected_fan_is_counted_until_it_leaves(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake_clock(monkeypatch, 100, 101)
-    assert client.get("/api/admin/live/fans").json() == {"count": 0}
+    assert client.get("/api/admin/live/fans").json() == {"connected": 0}
 
     with client.websocket_connect("/ws/fan") as websocket:
         websocket.send_text(json.dumps({"type": "ping", "t0": 0}))
         websocket.receive_json()
-        assert client.get("/api/admin/live/fans").json() == {"count": 1}
+        assert client.get("/api/admin/live/fans").json() == {"connected": 1}
 
-    assert client.get("/api/admin/live/fans").json() == {"count": 0}
+    assert client.get("/api/admin/live/fans").json() == {"connected": 0}
 
 
 def test_two_fans_are_counted(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -146,11 +146,11 @@ def test_two_fans_are_counted(client: TestClient, monkeypatch: pytest.MonkeyPatc
         with client.websocket_connect("/ws/fan") as second:
             second.send_text(json.dumps({"type": "ping", "t0": 0}))
             second.receive_json()
-            assert client.get("/api/admin/live/fans").json() == {"count": 2}
+            assert client.get("/api/admin/live/fans").json() == {"connected": 2}
 
-        assert client.get("/api/admin/live/fans").json() == {"count": 1}
+        assert client.get("/api/admin/live/fans").json() == {"connected": 1}
 
-    assert client.get("/api/admin/live/fans").json() == {"count": 0}
+    assert client.get("/api/admin/live/fans").json() == {"connected": 0}
 
 
 def test_fan_count_requires_admin(anonymous_client: TestClient) -> None:
