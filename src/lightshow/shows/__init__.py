@@ -2,3 +2,30 @@
 
 Pure Python with no I/O: the most heavily tested part of lightshow.
 """
+
+from lightshow.shows.compiler import MIN_CUE_GAP_MS, compile_show
+from lightshow.shows.model import (
+    Block,
+    Cue,
+    Effect,
+    OffEffect,
+    OnEffect,
+    PulseEffect,
+    Show,
+    StrobeEffect,
+    Timeline,
+)
+
+__all__ = [
+    "MIN_CUE_GAP_MS",
+    "Block",
+    "Cue",
+    "Effect",
+    "OffEffect",
+    "OnEffect",
+    "PulseEffect",
+    "Show",
+    "StrobeEffect",
+    "Timeline",
+    "compile_show",
+]
