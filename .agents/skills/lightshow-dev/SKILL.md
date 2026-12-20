@@ -21,20 +21,27 @@ pyright
 ## Layout
 
 - `src/lightshow/app.py`: `create_app(settings)`. It stores the settings on `app.state.settings`
-  (routes read them from there, never from a module global) and registers API routes before the
-  static mounts: the `/` mount catches every path left over.
+  and the SQLAlchemy engine on `app.state.engine` (`make_engine(settings.database_url)`) — routes
+  read both from there, never from a module global — passes `lifespan=lifespan` to `FastAPI`, and
+  registers API routers before the static mounts: the `/` mount catches every path left over.
 - `src/lightshow/config.py`: `Settings`, env prefix `LIGHTSHOW_`, `extra="ignore"`. Known
   variables are documented in `.env.example` — update it with every new setting.
 - `src/lightshow/auth.py`: password hashing, session tokens and the `require_admin` dependency.
   See the `lightshow-admin-auth` skill for its rules.
-- `src/lightshow/shows/`: show blocks and the timeline compiler. Pure Python, no I/O.
+- `src/lightshow/db.py`: `make_engine`, the `get_session` dependency (`SessionDep`) and the
+  `lifespan` that runs `create_all`. See the `lightshow-show-storage` skill.
+- `src/lightshow/shows/`: show blocks and the timeline compiler (pure Python, no I/O), plus
+  `store.py`, which declares the SQLite table a show is saved in. See the `show-compiler` and
+  `lightshow-show-storage` skills.
 - `src/lightshow/live/`: fan WebSockets, clock sync, start/stop broadcast.
 - `src/lightshow/api/`: admin and fan routes, one `APIRouter` per module (`admin_auth.py` owns
-  `/api/admin/login`, `/logout`, `/me`).
+  `/api/admin/login`, `/logout`, `/me`; `admin_shows.py` owns `/api/admin/shows`).
 - `src/lightshow/static/fan/` and `static/admin/`: plain HTML and JavaScript.
-- `tests/`: pytest; `asyncio_mode = "auto"`. Use `TestClient(create_app(Settings(...)))`. Admin
-  tests need `admin_password_hash=hash_password(...)` plus a `secret_key` of at least 32
-  characters, otherwise login is disabled and every `/api/admin` call answers 401.
+- `tests/`: pytest; `asyncio_mode = "auto"`. Use `TestClient(create_app(Settings(...)))`, and
+  wrap database-touching tests in `with TestClient(...) as client:` — the tables are created by
+  the lifespan, which only runs inside that context manager. Admin tests need
+  `admin_password_hash=hash_password(...)` plus a `secret_key` of at least 32 characters,
+  otherwise login is disabled and every `/api/admin` call answers 401.
 
 ## Rules
 
