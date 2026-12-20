@@ -2,7 +2,7 @@
 title: lightshow wiki
 tags: [wiki]
 module: wiki
-ticket_id: DEVO-4
+ticket_id: DEVO-5
 updated_at: '2026-12-20'
 ---
 # lightshow wiki
@@ -15,6 +15,10 @@ its screen) on and off to the music, all in sync.
   the cues the compiler emits.
 - [Admin authentication](modules/lightshow.auth.md): the single admin from env, the session cookie,
   `require_admin` and the `/api/admin` routes.
+- [Database and show storage](modules/lightshow.db.md): the `shows` table in SQLite, the engine,
+  the session dependency and the lifespan that creates the tables.
+- [Admin show API](modules/lightshow.api.admin_shows.md): the show CRUD routes (list, create,
+  replace, delete) and the timeline route, with their error codes.
 - [Tags](tags.md): browse pages by tag and module.
 
 Living documentation of this repository, maintained by Devo and humans. Every page has `tags`

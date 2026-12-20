@@ -2,7 +2,7 @@
 title: Admin authentication
 tags: [auth, admin, security, settings, jwt, fastapi, cli]
 module: lightshow.auth
-ticket_id: DEVO-4
+ticket_id: DEVO-5
 updated_at: '2026-12-20'
 ---
 # Admin authentication
@@ -76,10 +76,16 @@ from typing import Annotated
 from fastapi import Depends
 from lightshow.auth import require_admin
 
+AdminDep = Annotated[str, Depends(require_admin)]
 
-@router.get("/api/admin/shows")
-async def list_shows(admin: Annotated[str, Depends(require_admin)]) -> list[dict]: ...
+
+@router.get("/api/admin/example")
+def example(admin: AdminDep) -> dict[str, str]:
+    return {"username": admin}
 ```
+
+`lightshow/api/admin_shows.py` is the worked example: every one of its routes declares
+`_admin: AdminDep` and the 401 test there is parametrised over all of them.
 
 `require_admin` raises 401 `{"detail": "not authenticated"}` when the cookie is missing, the
 secret is empty, `jwt.decode` fails (`jwt.InvalidTokenError` covers expired, bad signature and
@@ -121,4 +127,5 @@ hash is configured), compares the username with `hmac.compare_digest`, and only 
 ## Related
 
 - [How the show works](../architecture.md) — where the admin login sits in the show flow.
+- [Admin show API](lightshow.api.admin_shows.md) — the protected routes that use `require_admin`.
 - [Wiki index](../index.md)
