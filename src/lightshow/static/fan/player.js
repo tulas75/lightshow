@@ -147,7 +147,7 @@ let wakeLock = null;
  */
 function setStatus(text) {
   const node = document.getElementById("status");
-  if (node) node.textContent = text;
+  if (node && node.textContent !== text) node.textContent = text;
 }
 
 /**
@@ -353,6 +353,8 @@ function render() {
   const showMs = showMsAt(Date.now(), offsetMs, t0Ms);
   const on = lightAt(timeline.cues, showMs);
   if (on !== lightOn) applyLight(on);
+  // The server sends no message at T0, so the page relabels itself when the show begins.
+  if (showMs >= 0) setStatus("Show running");
   if (showMs > timeline.duration_ms) {
     if (lightOn) applyLight(false);
     stopPlaying();
