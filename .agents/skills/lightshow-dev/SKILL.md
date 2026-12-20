@@ -20,14 +20,21 @@ pyright
 
 ## Layout
 
-- `src/lightshow/app.py`: `create_app(settings)`. Register API routes before the static mounts:
-  the `/` mount catches every path left over.
-- `src/lightshow/config.py`: `Settings`, env prefix `LIGHTSHOW_`.
+- `src/lightshow/app.py`: `create_app(settings)`. It stores the settings on `app.state.settings`
+  (routes read them from there, never from a module global) and registers API routes before the
+  static mounts: the `/` mount catches every path left over.
+- `src/lightshow/config.py`: `Settings`, env prefix `LIGHTSHOW_`, `extra="ignore"`. Known
+  variables are documented in `.env.example` — update it with every new setting.
+- `src/lightshow/auth.py`: password hashing, session tokens and the `require_admin` dependency.
+  See the `lightshow-admin-auth` skill for its rules.
 - `src/lightshow/shows/`: show blocks and the timeline compiler. Pure Python, no I/O.
 - `src/lightshow/live/`: fan WebSockets, clock sync, start/stop broadcast.
-- `src/lightshow/api/`: admin and fan routes, one `APIRouter` per module.
+- `src/lightshow/api/`: admin and fan routes, one `APIRouter` per module (`admin_auth.py` owns
+  `/api/admin/login`, `/logout`, `/me`).
 - `src/lightshow/static/fan/` and `static/admin/`: plain HTML and JavaScript.
-- `tests/`: pytest; `asyncio_mode = "auto"`. Use `TestClient(create_app(Settings(...)))`.
+- `tests/`: pytest; `asyncio_mode = "auto"`. Use `TestClient(create_app(Settings(...)))`. Admin
+  tests need `admin_password_hash=hash_password(...)` plus a `secret_key` of at least 32
+  characters, otherwise login is disabled and every `/api/admin` call answers 401.
 
 ## Rules
 
@@ -35,6 +42,9 @@ pyright
   that needs testing (timing maths, compiling cues) in Python.
 - Tests run offline: no network, no real database file. Use `Settings(database_url="sqlite://")`
   or `tmp_path`.
-- One admin user, configured by environment variables. Fans never log in.
+- One admin user, configured by environment variables; fans never log in. Admin routes are
+  protected with `Depends(require_admin)` and the session cookie — never a token in a query
+  string or header. Make a hash with `python -m lightshow hash-password` (never write a
+  plaintext password into settings or `.env.example`).
 - Cues are at least 150 ms apart (torch hardware limit).
 - Do not add or change dependencies on your own: ask for confirmation.
