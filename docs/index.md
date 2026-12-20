@@ -2,7 +2,7 @@
 title: lightshow wiki
 tags: [wiki]
 module: wiki
-ticket_id: DEVO-8
+ticket_id: DEVO-9
 updated_at: '2026-12-20'
 ---
 # lightshow wiki
@@ -28,6 +28,8 @@ its screen) on and off to the music, all in sync.
   `estimate_offset`, the pure offset/RTT estimation behind the pings.
 - [Fan player](modules/lightshow.static.fan.md): the PWA — Join, torch or screen output, the JS
   twins of the clock helpers, the cue render loop, reconnect backoff and the service-worker cache.
+- [Admin page](modules/lightshow.static.admin.md): the `/admin/` UI — login, the show list and JSON
+  block editor with compiler preview, the live panel and the local music scheduled at T0.
 - [Tags](tags.md): browse pages by tag and module.
 
 Living documentation of this repository, maintained by Devo and humans. Every page has `tags`

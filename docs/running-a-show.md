@@ -3,7 +3,7 @@ title: Running a show
 tags: [guide, admin, live, music, howto]
 module: lightshow
 ticket_id: DEVO-9
-updated_at: '2026-12-21'
+updated_at: '2026-12-20'
 ---
 # Running a show
 
@@ -136,6 +136,8 @@ again, or *Disarm* it.
 
 ## Related
 
+- [Admin page](modules/lightshow.static.admin.md) — the page itself: markup ids, the module's
+  structure and the pitfalls behind the behaviour described here.
 - [How the show works](architecture.md) — the timeline, clock sync and the start signal.
 - [Admin authentication](modules/lightshow.auth.md) — the admin user, the cookie and the routes.
 - [Fan WebSocket, hub and live show control](modules/lightshow.live.md) — the frames, states and

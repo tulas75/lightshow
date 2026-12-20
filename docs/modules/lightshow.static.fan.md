@@ -2,7 +2,7 @@
 title: Fan player (torch / screen, clock-synced playback)
 tags: [fan, player, static, javascript, torch, clock, sync, pwa]
 module: lightshow.static.fan
-ticket_id: DEVO-8
+ticket_id: DEVO-9
 updated_at: '2026-12-20'
 ---
 # Fan player (torch / screen, clock-synced playback)
@@ -123,6 +123,7 @@ page and test together, and prove behaviour changes by review.
 
 - [Fan WebSocket, hub and live show control](lightshow.live.md) — the frames, states and admin routes.
 - [Clock sync maths](lightshow.live.clock.md) — the Python reference of `estimateOffset`.
+- [Admin page](lightshow.static.admin.md) — the `/admin/` UI, which imports these clock helpers.
 - [Show model and cue compiler](lightshow.shows.md) — where the `cues` list comes from.
 - [How the show works](../architecture.md) — the whole flow from planning to playback.
 - [Wiki index](../index.md)
