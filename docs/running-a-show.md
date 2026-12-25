@@ -88,6 +88,8 @@ Fans open `/` on their phones and tap *Join* (once): the camera permission picks
 the phone has one, otherwise the screen flashes white/black in full screen. The admin page counts
 the connected phones (refreshed every 2 seconds) — those are the phones in the room right now.
 
+The count includes the admin page itself.
+
 ## 6. Arm the show
 
 Press *Arm* on a show row (`POST /api/admin/live/arm`). The Live panel shows the armed show's name
@@ -127,6 +129,9 @@ audio player.
 music at once. The show stays **armed** for another start. After the last cue the phones switch
 off on their own; the server reports the show as `armed` again, so it can simply be started
 again, or *Disarm* it.
+
+The admin page works on a phone too: *Start*, *Stop* and *Disarm* stay at the bottom of the screen.
+Keep that phone unlocked with the page in front for the whole show.
 
 ## Troubleshooting
 

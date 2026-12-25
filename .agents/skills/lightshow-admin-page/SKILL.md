@@ -37,6 +37,11 @@ page lives at `/admin/` and every asset and fetch is **root-relative** (`/admin/
 - Status lines (`#login-status`, `#editor-message`, `#live-message`, `#clock`) share one amber
   style and a `min-height` so messages do not shift the layout.
 
+- Phone first: `.transport` (Start/Stop/Disarm) is fixed to the bottom below 56rem and `#app` pads for
+  it; keep controls at least 2.75rem high with 1rem text.
+- `#live-score` / `#editor-score` canvases are painted by `paintScore()`; `unlockAudio()` must stay
+  inside the Start tap, before the first `await`, or phones refuse the music at T0.
+
 ## `admin.js` structure
 
 - Starts with the file's JSDoc header (`/**`); `test_admin_module_is_served` checks both that and

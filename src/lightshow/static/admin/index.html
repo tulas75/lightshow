@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081441">
   <title>lightshow admin</title>
   <link rel="stylesheet" href="/admin/admin.css">
 </head>
@@ -26,45 +27,56 @@
         <button id="logout" type="button">Log out</button>
       </header>
 
-      <section id="shows-panel">
-        <h2>Shows</h2>
-        <button id="new-show" type="button">New show</button>
-        <ul id="show-list"></ul>
-
-        <section id="editor">
-          <h3>Show editor</h3>
-          <label for="show-name">Name</label>
-          <input id="show-name" type="text">
-          <label for="show-bpm">BPM</label>
-          <input id="show-bpm" type="number" min="40" max="220" step="1">
-          <label for="show-beats-per-bar">Beats per bar</label>
-          <input id="show-beats-per-bar" type="number" min="1" max="12" step="1">
-          <label for="show-blocks">Blocks (JSON)</label>
-          <textarea id="show-blocks" rows="12" spellcheck="false"></textarea>
-          <div class="buttons">
-            <button id="save" type="button">Save</button>
-            <button id="preview" type="button">Preview</button>
-          </div>
-          <p id="editor-message" role="status"></p>
-        </section>
-      </section>
-
       <section id="live-panel">
-        <h2>Live</h2>
-        <p>Armed show: <span id="armed-show">none</span></p>
-        <p>State: <span id="live-state">idle</span></p>
-        <p>Connected fans: <span id="fans">0</span></p>
+        <div class="panel-head">
+          <h2 id="armed-show">none</h2>
+          <span id="live-state">idle</span>
+        </div>
+        <canvas id="live-score" class="score" aria-hidden="true"></canvas>
+        <p id="countdown" role="timer"></p>
+        <p class="fans"><span id="fans">0</span> connected, counting this page</p>
         <label for="track">Music file (stays on this device)</label>
         <input id="track" type="file" accept="audio/*">
         <audio id="audio" controls></audio>
-        <div class="buttons">
+        <p id="live-message" role="status"></p>
+        <p id="clock" role="status">clock: not synced</p>
+        <div class="transport">
           <button id="start" type="button" disabled>Start</button>
           <button id="stop" type="button">Stop</button>
           <button id="disarm" type="button">Disarm</button>
         </div>
-        <p id="countdown" role="timer"></p>
-        <p id="live-message" role="status"></p>
-        <p id="clock" role="status">clock: not synced</p>
+      </section>
+
+      <section id="shows-panel">
+        <div class="panel-head">
+          <h2>Shows</h2>
+          <button id="new-show" type="button">New show</button>
+        </div>
+        <ul id="show-list"></ul>
+      </section>
+
+      <section id="editor">
+        <h2>Show editor</h2>
+        <label for="show-name">Name</label>
+        <input id="show-name" type="text">
+        <div class="tempo">
+          <div>
+            <label for="show-bpm">BPM</label>
+            <input id="show-bpm" type="number" inputmode="decimal" min="40" max="220" step="any">
+          </div>
+          <div>
+            <label for="show-beats-per-bar">Beats per bar</label>
+            <input id="show-beats-per-bar" type="number" inputmode="numeric" min="1" max="12" step="1">
+          </div>
+        </div>
+        <canvas id="editor-score" class="score" aria-hidden="true"></canvas>
+        <label for="show-blocks">Blocks (JSON)</label>
+        <textarea id="show-blocks" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div class="buttons">
+          <button id="save" type="button">Save</button>
+          <button id="preview" type="button">Preview</button>
+        </div>
+        <p id="editor-message" role="status"></p>
       </section>
     </div>
   </main>

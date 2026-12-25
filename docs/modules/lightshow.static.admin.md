@@ -20,7 +20,7 @@ shell is served at `/admin/` and every asset and fetch is **root-relative**: `/a
 |---|---|
 | `index.html` | Markup only: the login form, the hidden `#app` container with the shows panel and the live panel, the two asset links. |
 | `admin.js` | Everything else: login, show list and editor, socket and clock sync, music scheduling, arm/start/stop/disarm. |
-| `admin.css` | Small dark stylesheet matching the fan page. |
+| `admin.css` | Phone-first dark stylesheet matching the fan page; one breakpoint widens it to two columns. |
 
 No Python source is involved: the page drives routes that already exist —
 [Admin authentication](lightshow.auth.md), [Admin show API](lightshow.api.admin_shows.md) and the
@@ -47,6 +47,13 @@ Ids are pinned by `tests/test_admin_page.py`; rename markup and test together.
   `<audio id="audio" controls>`, `#start`, `#stop`, `#disarm`, `#live-message`, `#clock`).
 - `<button id="start" type="button" disabled>` keeps `disabled` **in the markup**; JS enables it from
   `renderLive()` when a show is armed and a track is loaded.
+
+- `#live-score` and `#editor-score` are canvases painted by `paintScore()`: the armed show from its
+  compiled cues with a playhead, and a sketch of the blocks being typed. The sketch does not
+  validate anything; the compiler does.
+- `renderLive()` mirrors the live state to `data-live` on `<body>` for the stylesheet.
+- On narrow screens `.transport` (Start, Stop, Disarm) is fixed to the bottom and `#app` has bottom
+  padding for it. Controls are at least 2.75rem high with 1rem text, so iPhone does not zoom.
 
 ## Login and session
 
@@ -108,6 +115,8 @@ per bar; *Edit* loads `GET /api/admin/shows/{id}` and pretty-prints the blocks i
 - *Music file* stays in the browser: `handleTrackChange` revokes the previous `createObjectURL`
   handle, sets `audio.src`, calls `audio.load()` and flips `trackLoaded` (clearing the input removes
   `src` again). Nothing is ever uploaded.
+- `unlockAudio()` plays the track muted for an instant inside the Start tap: phone browsers only
+  allow the later play at T0 on an element that a tap has already played.
 - `playMusic()` swallows a browser autoplay refusal and tells the admin to press play on the audio
   player.
 

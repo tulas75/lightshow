@@ -13,6 +13,11 @@ uv run python -m lightshow          # http://127.0.0.1:8000 (fan page), /admin (
 
 Settings come from `LIGHTSHOW_*` environment variables or a `.env` file (see `.env.example`).
 
+## Deploy
+
+`docker-compose.yml` runs the app behind an HTTPS proxy such as Elestio's:
+see [docs/deploying.md](docs/deploying.md).
+
 ## Checks
 
 ```sh

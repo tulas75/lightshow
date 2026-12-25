@@ -72,11 +72,21 @@ def test_service_worker_caches_the_player_shell(client: TestClient) -> None:
     response = client.get("/sw.js")
     assert response.status_code == 200
     assert '"/player.js"' in response.text
+    assert '"/stand.js"' in response.text
     assert '"/"' in response.text
     assert '"/manifest.webmanifest"' in response.text
 
 
 def test_service_worker_cache_version_is_bumped(client: TestClient) -> None:
     body = client.get("/sw.js").text
-    assert 'const CACHE = "lightshow-shell-v3";' in body
-    assert "v2" not in body
+    assert 'const CACHE = "lightshow-shell-v4";' in body
+    assert "v3" not in body
+
+
+def test_stand_is_served_and_follows_the_player_phase(client: TestClient) -> None:
+    assert '<body data-phase="join">' in client.get("/").text
+    assert "setPhase(state);" in client.get("/player.js").text
+    response = client.get("/stand.js")
+    assert response.status_code == 200
+    assert "javascript" in response.headers["content-type"]
+    assert "data-phase" in response.text

@@ -126,3 +126,12 @@ def test_stylesheet_is_served(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert "css" in response.headers["content-type"]
+
+
+def test_admin_page_draws_the_shows_and_unlocks_phone_audio(client: TestClient) -> None:
+    body = client.get("/admin/").text
+    assert 'id="live-score"' in body
+    assert 'id="editor-score"' in body
+    module = client.get("/admin/admin.js").text
+    assert "drawEditorScore" in module
+    assert "unlockAudio().catch(warn)" in module

@@ -102,8 +102,11 @@ twice:
 - `index.html` must keep `id="light"`, `id="mode"`, `id="status"`, `<button id="join"
   type="button">` (no `disabled` attribute in the markup: the test greps that word out of the whole
   page), the waiting-status text, and `<script type="module" src="/player.js"></script>`.
-- `sw.js`: versioned cache constant (`lightshow-shell-v3`) — **bump it when the shell changes**
-  (the player changed here, so v2 → v3) or returning phones keep the old `player.js`, and bump the
+- `player.js` sets `data-phase` / `data-mode` on `<body>` (`setPhase()`); the inline CSS and the
+  decorative `stand.js` follow them. `#light` is only visible while starting/running, and `main` is
+  hidden while a screen-mode show runs.
+- `sw.js`: versioned cache constant (`lightshow-shell-v4`) — **bump it when the shell changes**
+  (the player changed here, so v3 → v4) or returning phones keep the old `player.js`, and bump the
   matching test assertion in the same change; the test also asserts the previous version string
   appears nowhere in `sw.js`, so no leftover `v2` comment. `SHELL` precaches `/`, `/player.js`,
   `/manifest.webmanifest` (add any new shell asset there too). The fetch handler is network-first
@@ -121,7 +124,7 @@ twice:
   the torch-fallback markers `const TORCH_FAILURE_LIMIT = 3;`,
   `Mode: screen (torch failed)`, `cameraTrack.readyState === "ended"` and
   `cameraTrack?.addEventListener?.("ended"`, the `sw.js` `"<path>"` array entries and
-  `const CACHE = "lightshow-shell-v3";` (with `"v2" not in body`) — so renaming an export, a
+  `const CACHE = "lightshow-shell-v4";` (with `"v3" not in body`) — so renaming an export, a
   constant or an asset path breaks them; change page and test together.
 - `player.js` must still start with `/**` (the file's JSDoc header), and `GET /player.js` must
   come back as `javascript`; the tests check both.

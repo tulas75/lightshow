@@ -17,8 +17,9 @@ mount, so the page links its own assets root-relative (`/player.js`, `/sw.js`,
 |---|---|
 | `index.html` | The shell: `#light` (screen fallback), status/mode lines, the Join button, the module script, the service-worker registration. |
 | `player.js` | Everything else: exported pure helpers, Join, output mode, clock sync, render loop, reconnect. |
-| `sw.js` | Versioned shell cache (`lightshow-shell-v3`), network-first with a cache fallback for `GET`. |
-| `manifest.webmanifest` | `display: "fullscreen"`, `start_url: "/"`, black theme. |
+| `stand.js` | Decorative canvas: the stand of phones behind the page, with one wave of light when you join. Never touches the player. |
+| `sw.js` | Versioned shell cache (`lightshow-shell-v4`), network-first with a cache fallback for `GET`. |
+| `manifest.webmanifest` | `display: "fullscreen"`, `start_url: "/"`, night-blue theme. |
 
 The server side it talks to — the `WS /ws/fan` frames, `LiveShow` states, the ping/pong format — is
 on [Fan WebSocket, hub and live show control](lightshow.live.md); the offset maths on the Python
@@ -140,10 +141,15 @@ and the waiting text (`Waiting for the show to start…`, suffixed ` (torch)` / 
 joining). An empty cue list or a time before the first cue is already off via `lightAt`, so the
 markup needs no initial light state.
 
+- `player.js` sets `data-phase` (`join`, `waiting`, `starting`, `running`) and `data-mode` (`torch`,
+  `screen`) on `<body>` through `setPhase()`, and the inline CSS shows the right text from them.
+  From `starting` the page turns black and `#light` becomes visible; while a screen-mode show runs
+  the text is hidden, so nothing dims the flash. Keep both rules when restyling.
+- Fonts are the phone's own: do not add web fonts, the stadium network is crowded.
 - Do **not** put the `disabled` attribute in the markup: the test greps that word out of the whole
   page; the button is disabled from JS at click time instead.
 - **Bump `CACHE` in `sw.js` when the shell changes** and add any new shell asset to `SHELL`
-  (`/`, `/player.js`, `/manifest.webmanifest`), or returning phones keep the old `player.js`.
+  (`/`, `/player.js`, `/stand.js`, `/manifest.webmanifest`), or returning phones keep the old `player.js`.
 - Non-fatal problems go through a `console.warn` helper, never an alert or a thrown error that
   would stop the loop.
 
@@ -157,7 +163,7 @@ constant lines, and the strings `lightshow.live.clock.estimate_offset`, `/ws/fan
 `applyConstraints`, `request("screen")`. The torch fallback is pinned the same way:
 `const TORCH_FAILURE_LIMIT = 3;`, `Mode: screen (torch failed)`, `cameraTrack.readyState ===
 "ended"` and the `cameraTrack?.addEventListener?.("ended"` listener. `sw.js` is checked for the
-`"<path>"` entries **and** the current cache version (`lightshow-shell-v3`, with no `v2` left
+`"<path>"` entries **and** the current cache version (`lightshow-shell-v4`, with no `v3` left
 behind). Renaming an export, a constant, a fallback string or an asset path breaks them — change
 page and test together, and prove behaviour changes by review.
 

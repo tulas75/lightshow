@@ -1,0 +1,8 @@
+# Only what the Dockerfile copies: no .env, database or music in the build context.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src
+**/__pycache__
+**/.DS_Store

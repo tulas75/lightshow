@@ -214,6 +214,17 @@ function setModeLabel(text) {
 }
 
 /**
+ * Tell the stylesheet where the fan is: the page restyles itself from these two attributes.
+ *
+ * @param {"join" | "waiting" | "starting" | "running"} phase the current phase
+ */
+function setPhase(phase) {
+  const { dataset } = document.body;
+  if (dataset.phase !== phase) dataset.phase = phase;
+  if (mode !== null && dataset.mode !== mode) dataset.mode = mode;
+}
+
+/**
  * The status shown while nothing is playing, naming the active output once the fan has joined.
  *
  * @returns {string} the waiting status text
@@ -289,6 +300,7 @@ function fallbackToScreen(reason) {
   warn(reason);
   mode = "screen";
   setModeLabel("Mode: screen (torch failed)");
+  document.body.dataset.mode = mode;
   requestFullscreen();
   // The mode is already "screen", so this paints #light with the state the show wants right now.
   applyLight(lightOn);
@@ -406,6 +418,7 @@ function handleState(message) {
     timeline = nextTimeline;
     t0Ms = t0;
     setStatus(state === "starting" ? "Show starting…" : "Show running");
+    setPhase(state);
     startLoop();
     return;
   }
@@ -425,6 +438,7 @@ function stopPlaying() {
   if (lightOn) applyLight(false);
   timeline = null;
   t0Ms = null;
+  setPhase("waiting");
 }
 
 /** Start the render loop unless it is already running. */
@@ -452,7 +466,10 @@ function render() {
   const on = lightAt(timeline.cues, showMs);
   if (on !== lightOn) applyLight(on);
   // The server sends no message at T0, so the page relabels itself when the show begins.
-  if (showMs >= 0) setStatus("Show running");
+  if (showMs >= 0) {
+    setStatus("Show running");
+    setPhase("running");
+  }
   if (showMs > timeline.duration_ms) {
     if (lightOn) applyLight(false);
     stopPlaying();
@@ -578,6 +595,7 @@ async function join() {
   samples = [];
   attempt = 0;
   setStatus(waitingStatus());
+  setPhase("waiting");
   connect();
 }
 

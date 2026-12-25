@@ -1,0 +1,23 @@
+# The app behind Elestio's managed nginx, which terminates HTTPS and forwards to this port.
+# Keep a single instance: the armed show and the connected phones live in the process memory.
+services:
+  lightshow:
+    build: .
+    restart: unless-stopped
+    ports:
+      # 172.17.0.1 is the Docker host address Elestio's proxy reaches; it is not public.
+      # To try it on your own computer set LIGHTSHOW_BIND=127.0.0.1.
+      - "${LIGHTSHOW_BIND:-172.17.0.1}:${LIGHTSHOW_PUBLISHED_PORT:-8000}:8000"
+    environment:
+      LIGHTSHOW_ADMIN_USERNAME: ${LIGHTSHOW_ADMIN_USERNAME:-admin}
+      # The hash contains "$": put it in single quotes in .env, or Compose eats part of it.
+      LIGHTSHOW_ADMIN_PASSWORD_HASH: ${LIGHTSHOW_ADMIN_PASSWORD_HASH:?run python -m lightshow hash-password}
+      LIGHTSHOW_SECRET_KEY: ${LIGHTSHOW_SECRET_KEY:?set a random string of at least 32 characters}
+      LIGHTSHOW_SESSION_TTL_MINUTES: ${LIGHTSHOW_SESSION_TTL_MINUTES:-720}
+      # The browser always talks HTTPS to the proxy. Set to false only for a plain HTTP trial.
+      LIGHTSHOW_COOKIE_SECURE: ${LIGHTSHOW_COOKIE_SECURE:-true}
+    volumes:
+      - lightshow-data:/data
+
+volumes:
+  lightshow-data:

@@ -2,30 +2,77 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#000000">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1c57">
   <title>lightshow</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <style>
-    html, body { margin: 0; height: 100%; background: #000; color: #fff;
-                 font-family: system-ui, sans-serif; }
+    :root {
+      --night: #0b1c57; --torch: #fff1c2; --ink: #eef2ff; --soft: #b9c6f5;
+      /* Fonts already on the phone: nothing to download on a crowded stadium network. */
+      --display: "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed",
+                 "Arial Narrow", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink);
+                 font: 1.0625rem/1.45 system-ui, sans-serif; }
     /* Screen fallback of the torch: full-screen white when on, black when off. */
-    #light { position: fixed; inset: 0; background: #000; z-index: 0; }
-    main { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column;
-           align-items: center; justify-content: center; text-align: center; gap: 1rem; }
-    #status, #mode { text-shadow: 0 0 0.5rem #000; }
-    button { font-size: 1.25rem; padding: 0.75rem 1.5rem; border-radius: 999px; border: 0; }
+    #light { position: fixed; inset: 0; background: #000; z-index: 0; visibility: hidden; }
+    #stand { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    main { position: relative; z-index: 1; min-height: 100%; max-width: 34rem; margin: 0 auto;
+           display: flex; flex-direction: column;
+           padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem
+                    max(1.5rem, env(safe-area-inset-bottom)); }
+    h1 { margin: 0; font: 600 1.25rem/1 var(--display); color: var(--torch); }
+    h2 { margin: 1.5rem 0 0.75rem; font: 700 clamp(3rem, 15vw, 5rem)/0.92 var(--display);
+         letter-spacing: -0.01em; text-wrap: balance; }
+    p { margin: 0; max-width: 32ch; text-wrap: pretty; }
+    .foot { margin-top: auto; padding-top: clamp(9rem, 34vh, 19rem); }
+    button { width: 100%; min-height: 4rem; border: 0; border-radius: 1rem; cursor: pointer;
+             background: var(--torch); color: #14204d; font: 700 1.5rem/1.1 var(--display); }
+    button:active { transform: scale(0.98); }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+    .foot p { max-width: none; margin-top: 0.75rem; font-size: 0.9375rem; color: var(--soft); }
+    .foot #status { font-size: 1.125rem; color: var(--ink); }
+
+    /* data-phase and data-mode are set by player.js. */
+    .joined, .torch-hint, .screen-hint { display: none; }
+    body:not([data-phase="join"]) :is(.intro, #join, .camera-note) { display: none; }
+    body:not([data-phase="join"]) .joined { display: block; }
+    body[data-mode="torch"] .torch-hint, body[data-mode="screen"] .screen-hint { display: block; }
+
+    /* Lights down: the page goes black so the only light is the show's. */
+    body:is([data-phase="starting"], [data-phase="running"]) { background: #000; }
+    body:is([data-phase="starting"], [data-phase="running"]) #light { visibility: visible; }
+    body:is([data-phase="starting"], [data-phase="running"]) #stand { visibility: hidden; }
+    body[data-phase="running"][data-mode="screen"] main { visibility: hidden; }
+
+    @media (max-height: 34rem) { .foot { padding-top: 2rem; } h2 { font-size: 2.75rem; } }
   </style>
 </head>
-<body>
+<body data-phase="join">
+  <canvas id="stand" aria-hidden="true"></canvas>
   <div id="light" aria-hidden="true"></div>
   <main>
     <h1>lightshow</h1>
-    <p id="status">Waiting for the show to start…</p>
-    <p id="mode"></p>
-    <button id="join" type="button">Join the light show</button>
+    <div class="intro">
+      <h2>Be one of the lights</h2>
+      <p>Your phone flashes in time with the music, together with everyone around you.</p>
+    </div>
+    <div class="joined">
+      <h2>You’re in</h2>
+      <p class="torch-hint">Keep this page open. When the show starts, hold your phone up with its back facing the pitch.</p>
+      <p class="screen-hint">Keep this page open and turn your brightness up. When the show starts, hold your screen facing the pitch.</p>
+    </div>
+    <div class="foot">
+      <button id="join" type="button">Join the light show</button>
+      <p class="camera-note">Your browser will ask for the camera. It is only used to switch on the torch, and nothing is recorded.</p>
+      <p id="status" role="status">Waiting for the show to start…</p>
+      <p id="mode"></p>
+    </div>
   </main>
   <script type="module" src="/player.js"></script>
+  <script type="module" src="/stand.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js");

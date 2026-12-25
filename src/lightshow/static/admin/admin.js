@@ -187,6 +187,8 @@ async function enterApp(username) {
   const app = byId("app");
   if (app) app.hidden = false;
   if (username) setText("whoami", username);
+  // The canvases have no size while the app is hidden, so they are painted only now.
+  drawScores();
   await loadShows();
   await refreshFans();
 }
@@ -292,7 +294,7 @@ function renderShows(shows) {
   list.replaceChildren();
   if (shows.length === 0) {
     const empty = document.createElement("li");
-    empty.textContent = "no shows yet";
+    empty.textContent = "No shows yet. Write one in the editor and save it.";
     list.append(empty);
     return;
   }
@@ -300,9 +302,12 @@ function renderShows(shows) {
     const item = document.createElement("li");
     const label = document.createElement("span");
     label.className = "show-summary";
-    label.textContent =
-      `${show.name} — ${show.bpm} BPM, ${show.blocks} blocks, ` +
-      `${formatSeconds(show.duration_ms)} s`;
+    const name = document.createElement("strong");
+    name.textContent = show.name;
+    label.append(
+      name,
+      `${show.bpm} BPM, ${show.blocks} blocks, ${formatSeconds(show.duration_ms)} s`,
+    );
     item.append(label);
 
     const edit = document.createElement("button");
@@ -322,11 +327,12 @@ function renderShows(shows) {
     const arm = document.createElement("button");
     arm.type = "button";
     arm.textContent = "Arm";
+    arm.className = "arm";
     arm.addEventListener("click", () => {
       armShow(show.id).catch(warn);
     });
 
-    item.append(edit, remove, arm);
+    item.append(arm, edit, remove);
     list.append(item);
   }
 }
@@ -339,6 +345,7 @@ function newShow() {
   setValue("show-beats-per-bar", 4);
   setValue("show-blocks", JSON.stringify(EXAMPLE_BLOCKS, null, 2));
   setText("editor-message", "new show");
+  drawEditorScore();
 }
 
 /**
@@ -370,6 +377,8 @@ async function openShow(id) {
   );
   setValue("show-blocks", JSON.stringify(show.blocks ?? [], null, 2));
   setText("editor-message", `editing show ${editingId}`);
+  drawEditorScore();
+  byId("editor")?.scrollIntoView({ block: "start" });
 }
 
 /** Parse the blocks textarea locally; null when it is not valid JSON (message shown instead). */
@@ -457,6 +466,84 @@ async function previewShow() {
   setText("editor-message", `${cues} cues, ${formatSeconds(duration)} s`);
 }
 
+// --- Score strips -------------------------------------------------------------------------------
+
+/**
+ * Paint a show as a strip of light: bright where the phones are on, dark where they are off.
+ *
+ * @param {string} id the canvas id
+ * @param {Array<[number, number]>} lit the lit spans, in any one unit
+ * @param {number} total the length of the show in the same unit
+ * @param {number | null} position the playhead in the same unit, or null for none
+ */
+function paintScore(id, lit, total, position = null) {
+  const canvas = byId(id);
+  if (!(canvas instanceof HTMLCanvasElement) || canvas.clientWidth === 0) return;
+  const scale = window.devicePixelRatio || 1;
+  const width = Math.round(canvas.clientWidth * scale);
+  const height = Math.round(canvas.clientHeight * scale);
+  // Assigning the size also clears the canvas.
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (context === null || !(total > 0)) return;
+  context.fillStyle = "#fff1c2";
+  for (const [from, to] of lit) {
+    context.fillRect((from / total) * width, 0, ((to - from) / total) * width, height);
+  }
+  if (position === null) return;
+  const x = Math.min(1, Math.max(0, position / total)) * width;
+  context.fillStyle = "rgb(8 20 65 / 72%)";
+  context.fillRect(0, 0, x, height);
+  context.fillStyle = "#ff7a6b";
+  context.fillRect(x - scale, 0, 2 * scale, height);
+}
+
+/** Paint the armed show from its compiled cues, with a playhead while it runs. */
+function drawLiveScore() {
+  const lit = [];
+  liveCues.forEach((cue, index) => {
+    if (cue.on) lit.push([cue.t_ms, liveCues[index + 1]?.t_ms ?? showDurationMs ?? cue.t_ms]);
+  });
+  const position = showT0 === null ? null : Date.now() + offsetMs - showT0;
+  paintScore("live-score", lit, showDurationMs ?? 0, position);
+}
+
+/** Sketch the blocks being typed, in bars; the server's compiler stays the judge of the show. */
+function drawEditorScore() {
+  let blocks;
+  try {
+    blocks = JSON.parse(valueOf("show-blocks"));
+  } catch {
+    return; // Half-typed JSON: keep the last picture.
+  }
+  if (!Array.isArray(blocks)) return;
+  const beats = Number(valueOf("show-beats-per-bar"));
+  const barSeconds = (60 / Number(valueOf("show-bpm"))) * beats;
+  const lit = [];
+  let total = 0;
+  for (const block of blocks) {
+    const from = Number(block?.start_bar) - 1;
+    const bars = Number(block?.bars);
+    // Bounds the drawing work whatever is typed.
+    if (!(from >= 0 && bars > 0 && from + bars <= 2000)) continue;
+    total = Math.max(total, from + bars);
+    const { type, duty = 0.5, rate_hz: rate } = block.effect ?? {};
+    if (type === "on") lit.push([from, from + bars]);
+    const period = type === "pulse" ? 1 / beats : type === "strobe" ? 1 / (rate * barSeconds) : 0;
+    if (!(period >= 0.01)) continue;
+    const share = type === "pulse" ? duty : 0.5;
+    for (let at = from; at < from + bars - 1e-6; at += period) lit.push([at, at + period * share]);
+  }
+  paintScore("editor-score", lit, total);
+}
+
+/** Repaint both strips, after a resize or when the app becomes visible. */
+function drawScores() {
+  drawLiveScore();
+  drawEditorScore();
+}
+
 // --- Live state ---------------------------------------------------------------------------------
 
 /** The live WebSocket, or null while disconnected. */
@@ -488,6 +575,8 @@ function renderClock() {
 let showT0 = null;
 /** Length of the armed timeline in milliseconds, or null when nothing is armed. */
 let showDurationMs = null;
+/** The cues of the armed timeline, for the score strip. */
+let liveCues = [];
 /** How often the countdown and the derived state are refreshed, in milliseconds. */
 const TICK_MS = 200;
 
@@ -512,12 +601,14 @@ function tick() {
     setText("countdown", "finished");
   }
   renderLive();
+  drawLiveScore();
 }
 
 /** Update the live panel and the Start button from the newest state. */
 function renderLive() {
-  setText("armed-show", armedName ?? "none");
+  setText("armed-show", armedName ?? "No show armed");
   setText("live-state", liveState);
+  document.body.dataset.live = liveState;
   const start = byId("start");
   if (start instanceof HTMLButtonElement) {
     start.disabled = !(liveState === "armed" && trackLoaded);
@@ -553,6 +644,28 @@ function stopMusic() {
     } catch (error) {
       warn(error);
     }
+  }
+}
+
+/**
+ * Play the track silently for an instant inside the Start tap. Phone browsers only let a page
+ * start sound later, at T0, on an audio element that a tap has already played.
+ */
+async function unlockAudio() {
+  const audio = byId("audio");
+  if (!(audio instanceof HTMLAudioElement) || !audio.paused) return;
+  audio.muted = true;
+  try {
+    await audio.play();
+    // Past T0 already (a very slow phone): the real playback owns the element now.
+    if (liveState !== "running") {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+  } catch (error) {
+    warn(error);
+  } finally {
+    audio.muted = false;
   }
 }
 
@@ -602,6 +715,7 @@ function scheduleMusic(t0) {
   setLiveMessage(`music starts in ${(delayMs / 1000).toFixed(1)} s`);
   startTimer = setTimeout(() => {
     startTimer = null;
+    setLiveMessage("");
     playMusic();
   }, delayMs);
 }
@@ -693,15 +807,17 @@ function handleState(message) {
   liveState = typeof message.state === "string" ? message.state : "idle";
   armedName =
     typeof message.show_name === "string" && message.show_name !== "" ? message.show_name : null;
-  const timeline = /** @type {{duration_ms?: unknown} | null} */ (message.timeline ?? null);
+  const timeline = /** @type {{duration_ms?: unknown, cues?: unknown} | null} */ (message.timeline ?? null);
   showDurationMs =
     timeline !== null && typeof timeline.duration_ms === "number" ? timeline.duration_ms : null;
+  liveCues = Array.isArray(timeline?.cues) ? timeline.cues : [];
   renderLive();
   const t0 = message.t0;
   const live = (liveState === "starting" || liveState === "running") && typeof t0 === "number";
   showT0 = live ? t0 : null;
   if (!live) setText("countdown", "");
   tick();
+  drawLiveScore();
   if (!live) {
     scheduledT0 = null;
     stopMusic();
@@ -886,6 +1002,7 @@ async function disarmShow() {
 /** Start the armed show: the server picks T0 and the local music plays at T0 on its clock. */
 async function startShow() {
   if (!(liveState === "armed" && trackLoaded)) return;
+  unlockAudio().catch(warn);
   const response = await adminFetch("/api/admin/live/start", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -969,6 +1086,10 @@ function init() {
       warn(error);
     }
   });
+  for (const id of ["show-blocks", "show-bpm", "show-beats-per-bar"]) {
+    byId(id)?.addEventListener("input", drawEditorScore);
+  }
+  window.addEventListener("resize", drawScores);
   newShow();
   renderClock();
   renderLive();
